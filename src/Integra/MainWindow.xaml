@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Integra.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Integra">
+
+    <Grid x:Name="RootGrid">
+        <NavigationView
+            x:Name="Nav"
+            PaneDisplayMode="Top"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="True"
+            SelectionChanged="Nav_SelectionChanged">
+
+            <NavigationView.PaneHeader>
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="14,0,18,0" VerticalAlignment="Center">
+                    <Image x:Name="HeaderIcon" Width="24" Height="24" />
+                    <TextBlock Text="Integra" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                </StackPanel>
+            </NavigationView.PaneHeader>
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="AppsItem" Content="Apps" Tag="apps" Icon="AllApps" />
+                <NavigationViewItem x:Name="UpdatesItem" Content="Updates" Tag="updates" Icon="Download" />
+            </NavigationView.MenuItems>
+
+            <!-- Light | Dark toggle sits to the left of Settings. -->
+            <NavigationView.PaneFooter>
+                <RadioButtons
+                    x:Name="ThemeToggle"
+                    MaxColumns="2"
+                    VerticalAlignment="Center"
+                    Margin="0,0,8,0"
+                    AutomationProperties.Name="Theme"
+                    SelectionChanged="ThemeToggle_SelectionChanged">
+                    <RadioButton Content="Light" MinWidth="0" />
+                    <RadioButton Content="Dark" MinWidth="0" />
+                </RadioButtons>
+            </NavigationView.PaneFooter>
+
+            <Frame x:Name="ContentFrame" />
+        </NavigationView>
+    </Grid>
+</Window>

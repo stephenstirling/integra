@@ -1,0 +1,38 @@
+[
+  {
+    "id": "ocula",
+    "name": "Ocula",
+    "description": "Fast, private photo browser",
+    "owner": "stephenstirling",
+    "repo": "ocula",
+    "order": 1,
+    "icon": "ms-appx:///Assets/Apps/ocula.png"
+  },
+  {
+    "id": "capta",
+    "name": "Capta",
+    "description": "HDR screen capture",
+    "owner": "stephenstirling",
+    "repo": "capta",
+    "order": 2,
+    "icon": "ms-appx:///Assets/Apps/capta.png"
+  },
+  {
+    "id": "porta",
+    "name": "Porta",
+    "description": "System search and launcher",
+    "owner": "stephenstirling",
+    "repo": "porta",
+    "order": 3,
+    "icon": "ms-appx:///Assets/Apps/porta.png"
+  },
+  {
+    "id": "scripta",
+    "name": "Scripta",
+    "description": "Documents and PDF",
+    "owner": "stephenstirling",
+    "repo": "scripta",
+    "order": 4,
+    "icon": "ms-appx:///Assets/Apps/scripta.png"
+  }
+]

@@ -1,0 +1,48 @@
+using Integra.Models;
+using Integra.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Integra.Pages;
+
+public sealed partial class SettingsPage : Page
+{
+    private bool _loading;
+
+    public SettingsPage()
+    {
+        InitializeComponent();
+    }
+
+    private void Page_Loaded(object sender, RoutedEventArgs e)
+    {
+        var s = App.Suite.Settings.Current;
+        _loading = true;
+        ThemeBox.SelectedIndex = (int)s.Theme;
+        AutoSwitch.IsOn = s.AutoUpdate;
+        IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
+        VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © 2026 Stephen Stirling";
+        _loading = false;
+    }
+
+    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ThemeBox.SelectedIndex < 0) return;
+        var choice = (ThemeChoice)ThemeBox.SelectedIndex;
+        App.Suite.Settings.Update(s => s.Theme = choice);
+    }
+
+    private void AutoSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = AutoSwitch.IsOn;
+        App.Suite.Settings.Update(s => s.AutoUpdate = on);
+    }
+
+    private void IntervalBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || IntervalBox.SelectedIndex < 0) return;
+        var hours = IntervalBox.SelectedIndex == 0 ? 12 : 24;
+        App.Suite.Settings.Update(s => s.CheckIntervalHours = hours);
+    }
+}

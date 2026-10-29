@@ -1,0 +1,449 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using Integra.Models;
+
+namespace Integra.Services;
+
+/// <summary>Installs, opens and removes apps. Knows three kinds of release file: MSIX, portable zip, setup exe/msi.</summary>
+public sealed class InstallerService
+{
+    // ---------- choosing the file ----------
+
+    public static ReleaseAsset? PickAsset(ReleaseInfo release)
+    {
+        ReleaseAsset? best = null;
+        var bestScore = 0;
+        foreach (var a in release.Assets)
+        {
+            var s = Score(a.Name);
+            if (s > bestScore) { best = a; bestScore = s; }
+        }
+        return best;
+    }
+
+    private static int Score(string fileName)
+    {
+        var n = fileName.ToLowerInvariant();
+        // Integra is x64 only: skip files built for other CPUs.
+        if (n.Contains("arm64") || n.Contains("arm32") || n.Contains("-arm.") || n.Contains("_arm.")) return 0;
+        if (n.Contains("x86") && !n.Contains("x64")) return 0;
+        if (n.Contains("symbols") || n.Contains("debug") || n.Contains("source")) return 0;
+
+        var score = Path.GetExtension(n) switch
+        {
+            ".msixbundle" => 100,
+            ".msix" => 90,
+            ".appx" => 80,
+            ".zip" => 70,
+            ".msi" => 50,
+            ".exe" => 40,
+            _ => 0,
+        };
+        if (score == 0) return 0;
+        if (n.Contains("x64")) score += 5;
+        return score;
+    }
+
+    // ---------- install ----------
+
+    public async Task<InstallRecord> InstallAsync(
+        CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
+        IProgress<double> download, Action<string> stage, CancellationToken ct)
+    {
+        var asset = PickAsset(release)
+            ?? throw new UserFacingException(
+                $"{entry.Name} {release.Tag} has no file Integra can install. Its GitHub release needs an .msix, .msixbundle, .zip, .msi or .exe for 64-bit Windows.");
+
+        // Only the plain file name is used, never a path from the release.
+        var fileName = Path.GetFileName(asset.Name);
+        var file = Path.Combine(AppPaths.Downloads, entry.Id, fileName);
+
+        stage("Downloading…");
+        await GitHubReleaseClient.DownloadAsync(asset, file, download, ct).ConfigureAwait(false);
+
+        try
+        {
+            var ext = Path.GetExtension(fileName).ToLowerInvariant();
+            return ext switch
+            {
+                ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
+                ".zip" => await InstallPortableAsync(entry, release, existing, file, fileName, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, file, fileName, ext, stage, ct).ConfigureAwait(false),
+            };
+        }
+        finally
+        {
+            TryDelete(file);
+        }
+    }
+
+    // ----- MSIX -----
+
+    private static async Task<InstallRecord> InstallMsixAsync(
+        CatalogEntry entry, ReleaseInfo release, string file, string fileName, Action<string> stage, CancellationToken ct)
+    {
+        var packageName = ReadPackageIdentityName(file)
+            ?? throw new UserFacingException($"{fileName} doesn't look like a valid Windows package.");
+
+        // Don't update underneath a running app.
+        var running = await FindRunningAsync(packageName, ct).ConfigureAwait(false);
+        if (running) throw new UserFacingException($"Close {entry.Name} first, then try again.");
+
+        stage("Installing…");
+        var result = await PowerShell.RunAsync(
+            "$ErrorActionPreference='Stop'; Add-AppxPackage -Path $env:INTEGRA_PATH",
+            new() { ["INTEGRA_PATH"] = file }, ct).ConfigureAwait(false);
+
+        if (result.ExitCode != 0)
+            throw new UserFacingException(FriendlyAppxError(entry, result.Error));
+
+        stage("Finishing…");
+        var info = (await QueryPackagesAsync(new[] { packageName }, ct).ConfigureAwait(false)).GetValueOrDefault(packageName)
+            ?? throw new UserFacingException($"Windows reported success but {entry.Name} isn't listed as installed.");
+
+        return new InstallRecord
+        {
+            Id = entry.Id,
+            Kind = InstallKind.Msix,
+            Version = info.Version,
+            PackageName = info.Name,
+            PackageFullName = info.FullName,
+            Path = info.Location,
+            ExeName = info.Executable,
+            LaunchTarget = info.AppId is null ? null : $"{info.Family}!{info.AppId}",
+            AssetName = fileName,
+            InstalledAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private static string FriendlyAppxError(CatalogEntry entry, string error)
+    {
+        if (error.Contains("0x800B0109") || error.Contains("0x800B010A") || error.Contains("0x800B0100") ||
+            error.Contains("not trusted", StringComparison.OrdinalIgnoreCase))
+            return $"Windows doesn't trust this {entry.Name} package's signature, so it can't be installed from GitHub. " +
+                   "The release needs a package signed with a certificate Windows trusts (Microsoft Store builds can't be installed this way).";
+        if (error.Contains("0x80073CFB") || error.Contains("conflicts", StringComparison.OrdinalIgnoreCase))
+            return $"{entry.Name} is already installed from another source (such as the Microsoft Store) and can't be replaced by this package. Uninstall that copy first.";
+        return "Windows couldn't install the package. " + FirstLine(error);
+    }
+
+    // ----- portable zip -----
+
+    private static async Task<InstallRecord> InstallPortableAsync(
+        CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
+        string file, string fileName, Action<string> stage, CancellationToken ct)
+    {
+        stage("Unpacking…");
+        var appsRoot = Path.Combine(AppPaths.Apps, entry.Id);
+        var target = Path.Combine(appsRoot, SafeSegment(release.Version));
+
+        if (existing?.ExeName is { Length: > 0 } exeName && IsProcessRunning(exeName))
+            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+
+        string exe = await Task.Run(() =>
+        {
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            Directory.CreateDirectory(target);
+            ExtractSafely(file, target, ct);
+            return FindMainExe(target, entry)
+                ?? throw new UserFacingException($"The {entry.Name} download doesn't contain a program (.exe) to run.");
+        }, ct).ConfigureAwait(false);
+
+        // Remove older unpacked versions; if one is locked, leave it for next time.
+        await Task.Run(() =>
+        {
+            foreach (var dir in Directory.EnumerateDirectories(appsRoot))
+            {
+                if (string.Equals(Path.GetFullPath(dir), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) continue;
+                try { Directory.Delete(dir, recursive: true); } catch { /* in use */ }
+            }
+        }, ct).ConfigureAwait(false);
+
+        return new InstallRecord
+        {
+            Id = entry.Id,
+            Kind = InstallKind.Portable,
+            Version = release.Version,
+            Path = exe,
+            ExeName = Path.GetFileName(exe),
+            AssetName = fileName,
+            InstalledAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private static void ExtractSafely(string zipPath, string destination, CancellationToken ct)
+    {
+        var root = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        using var zip = ZipFile.OpenRead(zipPath);
+        foreach (var entry in zip.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            var full = Path.GetFullPath(Path.Combine(destination, entry.FullName));
+            // Refuse entries that would land outside the folder ("zip slip").
+            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new UserFacingException("The download contains files with unsafe paths, so it was not unpacked.");
+
+            if (string.IsNullOrEmpty(entry.Name)) { Directory.CreateDirectory(full); continue; }
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            entry.ExtractToFile(full, overwrite: true);
+        }
+    }
+
+    private static string? FindMainExe(string folder, CatalogEntry entry)
+    {
+        var exes = Directory.EnumerateFiles(folder, "*.exe", SearchOption.AllDirectories)
+            .Where(p =>
+            {
+                var n = Path.GetFileName(p).ToLowerInvariant();
+                return !n.StartsWith("unins") && !n.Contains("vc_redist") && !n.Contains("crashpad") && !n.Contains("createdump");
+            })
+            .ToList();
+        if (exes.Count == 0) return null;
+
+        var byName = exes.FirstOrDefault(p => Path.GetFileNameWithoutExtension(p)
+            .Equals(entry.Name, StringComparison.OrdinalIgnoreCase));
+        if (byName is not null) return byName;
+
+        // Otherwise the shallowest, then the largest.
+        return exes.OrderBy(p => p.Count(c => c == Path.DirectorySeparatorChar))
+                   .ThenByDescending(p => new FileInfo(p).Length)
+                   .First();
+    }
+
+    // ----- setup exe / msi -----
+
+    private static async Task<InstallRecord> RunSetupAsync(
+        CatalogEntry entry, ReleaseInfo release, string file, string fileName, string ext, Action<string> stage, CancellationToken ct)
+    {
+        stage("Waiting for setup…");
+        var psi = ext == ".msi"
+            ? new ProcessStartInfo("msiexec.exe", $"/i \"{file}\"") { UseShellExecute = true }
+            : new ProcessStartInfo(file) { UseShellExecute = true };
+
+        int code;
+        try
+        {
+            using var proc = Process.Start(psi) ?? throw new UserFacingException("Windows didn't start the setup program.");
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            code = proc.ExitCode;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new UserFacingException("The setup was cancelled or couldn't start.");
+        }
+
+        if (code != 0)
+            throw new UserFacingException($"The {entry.Name} setup didn't finish (exit code {code}).");
+
+        return new InstallRecord
+        {
+            Id = entry.Id,
+            Kind = InstallKind.Installer,
+            Version = release.Version,
+            AssetName = fileName,
+            InstalledAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    // ---------- open / uninstall ----------
+
+    public static bool CanOpen(InstallRecord record) => record.Kind switch
+    {
+        InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
+        InstallKind.Portable => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
+        _ => false,
+    };
+
+    public static void Open(InstallRecord record)
+    {
+        switch (record.Kind)
+        {
+            case InstallKind.Msix when !string.IsNullOrEmpty(record.LaunchTarget):
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{record.LaunchTarget}") { UseShellExecute = true });
+                break;
+            case InstallKind.Portable when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
+                Process.Start(new ProcessStartInfo(record.Path)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(record.Path)!,
+                });
+                break;
+            default:
+                throw new UserFacingException("Integra doesn't know how to open this app. Start it from the Start menu.");
+        }
+    }
+
+    /// <summary>Removes the app. The app's own data and settings are left alone.</summary>
+    public async Task UninstallAsync(CatalogEntry entry, InstallRecord record, Action<string> stage, CancellationToken ct)
+    {
+        if (!string.IsNullOrEmpty(record.ExeName) && IsProcessRunning(record.ExeName))
+            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+
+        switch (record.Kind)
+        {
+            case InstallKind.Msix:
+            {
+                stage("Removing…");
+                // Look the package up again so the name we remove is the one Windows has now.
+                var current = record.PackageName is null ? null
+                    : (await QueryPackagesAsync(new[] { record.PackageName }, ct).ConfigureAwait(false)).GetValueOrDefault(record.PackageName);
+                var fullName = current?.FullName ?? record.PackageFullName;
+                if (fullName is null) break; // already gone
+
+                var result = await PowerShell.RunAsync(
+                    "$ErrorActionPreference='Stop'; Remove-AppxPackage -Package $env:INTEGRA_FULLNAME",
+                    new() { ["INTEGRA_FULLNAME"] = fullName }, ct).ConfigureAwait(false);
+                if (result.ExitCode != 0)
+                    throw new UserFacingException("Windows couldn't remove the package. " + FirstLine(result.Error));
+                break;
+            }
+            case InstallKind.Portable:
+            {
+                stage("Removing…");
+                var dir = Path.Combine(AppPaths.Apps, entry.Id);
+                await Task.Run(() => { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }, ct).ConfigureAwait(false);
+                break;
+            }
+            default:
+                // Integra didn't install this one, so Windows' own list is the right place to remove it.
+                Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });
+                break;
+        }
+    }
+
+    // ---------- checking what Windows has ----------
+
+    public sealed record PackageInfo(string Name, string Version, string FullName, string Family, string? Location, string? AppId, string? Executable);
+
+    /// <summary>Looks up installed MSIX packages by identity name (one PowerShell call for the whole list).</summary>
+    public static async Task<Dictionary<string, PackageInfo>> QueryPackagesAsync(IEnumerable<string> names, CancellationToken ct)
+    {
+        var list = names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var found = new Dictionary<string, PackageInfo>(StringComparer.OrdinalIgnoreCase);
+        if (list.Count == 0) return found;
+
+        const string script =
+            "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+            "$n = $env:INTEGRA_NAMES -split '\\|'; " +
+            "$r = @(Get-AppxPackage | Where-Object { $n -contains $_.Name } | Sort-Object Version -Descending | " +
+            "ForEach-Object { [pscustomobject]@{ Name=$_.Name; Version=[string]$_.Version; FullName=$_.PackageFullName; Family=$_.PackageFamilyName; Location=$_.InstallLocation } }); " +
+            "if ($r.Count -gt 0) { ConvertTo-Json -InputObject $r -Compress }";
+
+        var result = await PowerShell.RunAsync(script, new() { ["INTEGRA_NAMES"] = string.Join('|', list) }, ct).ConfigureAwait(false);
+        if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.Output)) return found;
+
+        using var doc = JsonDocument.Parse(result.Output);
+        var items = doc.RootElement.ValueKind == JsonValueKind.Array
+            ? doc.RootElement.EnumerateArray().ToList()
+            : new List<JsonElement> { doc.RootElement };
+        foreach (var e in items)
+        {
+            string S(string n) => e.TryGetProperty(n, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";
+            var name = S("Name");
+            if (found.ContainsKey(name)) continue; // newest first, keep the first
+            var location = S("Location");
+            var (appId, exe) = ReadManifestApp(location);
+            found[name] = new PackageInfo(name, S("Version"), S("FullName"), S("Family"), location, appId, exe);
+        }
+        return found;
+    }
+
+    private static (string? AppId, string? Executable) ReadManifestApp(string location)
+    {
+        try
+        {
+            var manifest = Path.Combine(location, "AppxManifest.xml");
+            if (!File.Exists(manifest)) return (null, null);
+            var app = XDocument.Load(manifest).Descendants().FirstOrDefault(e => e.Name.LocalName == "Application");
+            return (app?.Attribute("Id")?.Value, app?.Attribute("Executable")?.Value is { } x ? Path.GetFileName(x) : null);
+        }
+        catch { return (null, null); }
+    }
+
+    private static string? ReadPackageIdentityName(string packagePath)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(packagePath);
+            var entry = zip.GetEntry("AppxManifest.xml") ?? zip.GetEntry("AppxMetadata/AppxBundleManifest.xml");
+            if (entry is null) return null;
+            using var s = entry.Open();
+            var identity = XDocument.Load(s).Descendants().FirstOrDefault(e => e.Name.LocalName == "Identity");
+            return identity?.Attribute("Name")?.Value;
+        }
+        catch { return null; }
+    }
+
+    private static async Task<bool> FindRunningAsync(string packageName, CancellationToken ct)
+    {
+        var info = (await QueryPackagesAsync(new[] { packageName }, ct).ConfigureAwait(false)).GetValueOrDefault(packageName);
+        return info?.Executable is { Length: > 0 } exe && IsProcessRunning(exe);
+    }
+
+    private static bool IsProcessRunning(string exeFileName)
+    {
+        try
+        {
+            var name = Path.GetFileNameWithoutExtension(exeFileName);
+            var procs = Process.GetProcessesByName(name);
+            foreach (var p in procs) p.Dispose();
+            return procs.Length > 0;
+        }
+        catch { return false; }
+    }
+
+    // ---------- helpers ----------
+
+    private static string SafeSegment(string text)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in text) sb.Append(char.IsLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_');
+        return sb.Length == 0 ? "current" : sb.ToString();
+    }
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+        return line.Length > 300 ? line[..300] + "…" : line;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { /* ignore */ }
+    }
+}
+
+/// <summary>Runs a PowerShell command with values passed as environment variables (never spliced into the script text).</summary>
+internal static class PowerShell
+{
+    public sealed record Result(int ExitCode, string Output, string Error);
+
+    public static async Task<Result> RunAsync(string script, Dictionary<string, string> env, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-NonInteractive");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-Command");
+        psi.ArgumentList.Add(script);
+        foreach (var (k, v) in env) psi.Environment[k] = v;
+
+        using var proc = Process.Start(psi) ?? throw new UserFacingException("Couldn't start Windows PowerShell.");
+        var stdout = proc.StandardOutput.ReadToEndAsync(ct);
+        var stderr = proc.StandardError.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        return new Result(proc.ExitCode, (await stdout.ConfigureAwait(false)).Trim(), (await stderr.ConfigureAwait(false)).Trim());
+    }
+}

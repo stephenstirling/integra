@@ -1,0 +1,310 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Text.Json;
+using Integra.Models;
+using Integra.Services;
+using Microsoft.UI.Dispatching;
+
+namespace Integra.ViewModels;
+
+/// <summary>
+/// The one object the pages share. Loads the catalog, remembers what is installed, checks GitHub for newer
+/// releases, and runs installs, updates and removals one at a time.
+/// Must be created and used on the UI thread.
+/// </summary>
+public sealed class SuiteManager : INotifyPropertyChanged
+{
+    private readonly SettingsService _settings = new();
+    private readonly InstallStore _store = new();
+    private readonly InstallerService _installer = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private DispatcherQueue? _ui;
+    private DispatcherQueueTimer? _timer;
+    private bool _checking;
+    private string? _checkMessage;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public SettingsService Settings => _settings;
+    public ObservableCollection<AppItem> Apps { get; } = new();
+    /// <summary>Apps with a newer release than the installed version (the Updates page list).</summary>
+    public ObservableCollection<AppItem> Updatable { get; } = new();
+
+    // ----- values the Updates page binds to -----
+
+    public bool IsChecking { get => _checking; private set { _checking = value; Notify(); } }
+    public bool CanCheck => !_checking;
+    public bool HasUpdates => Updatable.Count > 0;
+    public bool NoUpdates => Updatable.Count == 0 && _settings.Current.LastCheckedUtc is not null && _checkMessage is null;
+    public bool CanUpdateAll => Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
+    public string UpdateAllText => Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
+    public string? CheckMessage => _checkMessage;
+    public bool HasCheckMessage => _checkMessage is not null;
+
+    public string LastCheckedText
+    {
+        get
+        {
+            if (_checking) return "Checking GitHub…";
+            if (_settings.Current.LastCheckedUtc is not { } t) return "Not checked yet";
+            var local = t.ToLocalTime();
+            return "Last checked " + (local.Date == DateTime.Today ? "today at " + local.ToString("t") : local.ToString("g"));
+        }
+    }
+
+    // ---------- start-up ----------
+
+    public async Task InitializeAsync(DispatcherQueue ui)
+    {
+        _ui = ui;
+
+        foreach (var entry in LoadCatalog().OrderBy(e => e.Order))
+        {
+            var item = new AppItem(entry) { Record = _store.Get(entry.Id) };
+            Apps.Add(item);
+        }
+        RebuildUpdatable();
+
+        await ValidateRecordsAsync();
+
+        // Check at launch when the last check is older than the chosen interval.
+        if (IsCheckDue()) await CheckNowAsync();
+
+        // Re-check while the window stays open (cheap: just compares timestamps).
+        _timer = ui.CreateTimer();
+        _timer.Interval = TimeSpan.FromMinutes(15);
+        _timer.Tick += async (_, _) => { if (IsCheckDue() && !_checking) await CheckNowAsync(); };
+        _timer.Start();
+    }
+
+    private bool IsCheckDue()
+    {
+        var last = _settings.Current.LastCheckedUtc;
+        return last is null || DateTimeOffset.UtcNow - last >= TimeSpan.FromHours(_settings.Current.CheckIntervalHours);
+    }
+
+    private static List<CatalogEntry> LoadCatalog()
+    {
+        var path = Path.Combine(AppPaths.AssetsDir, "catalog.json");
+        var list = JsonFile.Load(path, () => new List<CatalogEntry>());
+        return list.Count > 0 ? list : BuiltInCatalog();
+    }
+
+    /// <summary>Used only if Assets/catalog.json is missing or unreadable.</summary>
+    private static List<CatalogEntry> BuiltInCatalog() => new()
+    {
+        Make("ocula", "Ocula", "Fast, private photo browser", 1),
+        Make("capta", "Capta", "HDR screen capture", 2),
+        Make("porta", "Porta", "System search and launcher", 3),
+        Make("scripta", "Scripta", "Documents and PDF", 4),
+    };
+
+    private static CatalogEntry Make(string id, string name, string description, int order) => new()
+    {
+        Id = id, Name = name, Description = description, Owner = "stephenstirling", Repo = id, Order = order,
+        Icon = $"ms-appx:///Assets/Apps/{id}.png",
+    };
+
+    /// <summary>Drops records whose app was removed outside Integra, and refreshes the version Windows reports for MSIX apps.</summary>
+    private async Task ValidateRecordsAsync()
+    {
+        try
+        {
+            var msix = Apps.Where(a => a.Record is { Kind: InstallKind.Msix, PackageName: not null }).ToList();
+            var packages = await InstallerService.QueryPackagesAsync(msix.Select(a => a.Record!.PackageName!), CancellationToken.None);
+
+            foreach (var item in Apps.ToList())
+            {
+                var r = item.Record;
+                if (r is null) continue;
+
+                if (r.Kind == InstallKind.Msix && r.PackageName is not null)
+                {
+                    if (packages.TryGetValue(r.PackageName, out var info))
+                    {
+                        r.Version = info.Version;
+                        r.PackageFullName = info.FullName;
+                        r.Path = info.Location;
+                        _store.Set(r);
+                        item.Record = r;
+                    }
+                    else { _store.Remove(item.Id); item.Record = null; }
+                }
+                else if (r.Kind == InstallKind.Portable && (r.Path is null || !File.Exists(r.Path)))
+                {
+                    _store.Remove(item.Id);
+                    item.Record = null;
+                }
+            }
+        }
+        catch
+        {
+            // If PowerShell can't be asked, keep what was remembered rather than forgetting installs.
+        }
+        RebuildUpdatable();
+    }
+
+    // ---------- checking for updates ----------
+
+    public async Task CheckNowAsync()
+    {
+        if (_checking) return;
+        IsChecking = true;
+        _checkMessage = null;
+        Notify();
+
+        string? firstProblem = null;
+        try
+        {
+            var tasks = Apps.Select(async item =>
+            {
+                try
+                {
+                    var release = await GitHubReleaseClient.GetLatestAsync(item.Entry);
+                    item.Latest = release;
+                    item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
+                }
+                catch (Exception ex)
+                {
+                    item.Check = CheckState.Failed;
+                    firstProblem ??= ex is UserFacingException ? ex.Message : "Couldn't check for updates.";
+                }
+            }).ToList();
+            await Task.WhenAll(tasks);
+
+            // Only a check that reached GitHub counts as "last checked".
+            if (Apps.Any(a => a.Check != CheckState.Failed))
+                _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
+            _checkMessage = firstProblem;
+        }
+        finally
+        {
+            IsChecking = false;
+            RebuildUpdatable();
+        }
+
+        if (_settings.Current.AutoUpdate && Updatable.Count > 0)
+            await UpdateAllAsync(automatic: true);
+    }
+
+    // ---------- install / update / uninstall / open ----------
+
+    /// <summary>The button on a list row: Install, Update or Open.</summary>
+    public Task PerformListActionAsync(AppItem item)
+    {
+        if (item.Record is not null && !item.UpdateAvailable)
+        {
+            Open(item);
+            return Task.CompletedTask;
+        }
+        return InstallOrUpdateAsync(item);
+    }
+
+    public async Task InstallOrUpdateAsync(AppItem item)
+    {
+        if (item.IsBusy) return;
+        item.BeginWork("Waiting…");
+        RebuildUpdatable();
+
+        await _gate.WaitAsync();
+        try
+        {
+            item.SetStage("Looking up the latest release…");
+            var release = item.Latest ?? await GitHubReleaseClient.GetLatestAsync(item.Entry);
+            if (release is null)
+            {
+                item.Check = CheckState.NoRelease;
+                throw new UserFacingException($"{item.Name} has no published release on GitHub yet.");
+            }
+            item.Latest = release;
+            item.Check = CheckState.Ok;
+
+            var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
+            var record = await _installer.InstallAsync(item.Entry, release, item.Record, progress, StageFor(item), CancellationToken.None);
+
+            _store.Set(record);
+            item.Record = record;
+        }
+        catch (Exception ex)
+        {
+            item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+        }
+        finally
+        {
+            item.EndWork();
+            _gate.Release();
+            RebuildUpdatable();
+        }
+    }
+
+    public async Task UpdateAllAsync(bool automatic = false)
+    {
+        foreach (var item in Updatable.ToList())
+        {
+            // Setup-program apps need a person at the screen, so they are never updated silently.
+            if (automatic && item.Record?.Kind == InstallKind.Installer) continue;
+            await InstallOrUpdateAsync(item);
+        }
+    }
+
+    public async Task UninstallAsync(AppItem item)
+    {
+        if (item.IsBusy || item.Record is null) return;
+        item.BeginWork("Waiting…");
+        RebuildUpdatable();
+
+        await _gate.WaitAsync();
+        try
+        {
+            await _installer.UninstallAsync(item.Entry, item.Record, StageFor(item), CancellationToken.None);
+            _store.Remove(item.Id);
+            item.Record = null;
+        }
+        catch (Exception ex)
+        {
+            item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+        }
+        finally
+        {
+            item.EndWork();
+            _gate.Release();
+            RebuildUpdatable();
+        }
+    }
+
+    public void Open(AppItem item)
+    {
+        if (item.Record is null) return;
+        try
+        {
+            InstallerService.Open(item.Record);
+            item.ActionError = null;
+        }
+        catch (Exception ex)
+        {
+            item.ActionError = ex is UserFacingException ? ex.Message : "Couldn't open " + item.Name + ".";
+        }
+    }
+
+    // ---------- helpers ----------
+
+    /// <summary>Installer code reports stages from background threads; hop back to the UI thread.</summary>
+    private Action<string> StageFor(AppItem item) => text =>
+    {
+        if (_ui is null || _ui.HasThreadAccess) item.SetStage(text);
+        else _ui.TryEnqueue(() => item.SetStage(text));
+    };
+
+    private void RebuildUpdatable()
+    {
+        var want = Apps.Where(a => a.UpdateAvailable).ToList();
+        if (!want.SequenceEqual(Updatable))
+        {
+            Updatable.Clear();
+            foreach (var a in want) Updatable.Add(a);
+        }
+        Notify();
+    }
+
+    private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+}

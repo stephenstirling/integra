@@ -1,0 +1,54 @@
+using Integra.Models;
+
+namespace Integra.Services;
+
+public sealed class SettingsService
+{
+    private AppSettings _settings;
+
+    public SettingsService()
+    {
+        _settings = JsonFile.Load(AppPaths.SettingsFile, () => new AppSettings());
+        if (_settings.CheckIntervalHours != 12 && _settings.CheckIntervalHours != 24)
+            _settings.CheckIntervalHours = 24;
+    }
+
+    public AppSettings Current => _settings;
+
+    public event EventHandler? Changed;
+
+    public void Update(Action<AppSettings> change)
+    {
+        change(_settings);
+        JsonFile.Save(AppPaths.SettingsFile, _settings);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+}
+
+public sealed class InstallStore
+{
+    private readonly Dictionary<string, InstallRecord> _records;
+
+    public InstallStore()
+    {
+        var list = JsonFile.Load(AppPaths.InstalledFile, () => new List<InstallRecord>());
+        _records = list.Where(r => !string.IsNullOrWhiteSpace(r.Id))
+                       .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
+                       .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    public InstallRecord? Get(string id) => _records.TryGetValue(id, out var r) ? r : null;
+
+    public void Set(InstallRecord record)
+    {
+        _records[record.Id] = record;
+        Save();
+    }
+
+    public void Remove(string id)
+    {
+        if (_records.Remove(id)) Save();
+    }
+
+    private void Save() => JsonFile.Save(AppPaths.InstalledFile, _records.Values.ToList());
+}

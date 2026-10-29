@@ -1,0 +1,151 @@
+using System.ComponentModel;
+using Integra.Models;
+using Integra.Services;
+using Microsoft.UI;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.UI;
+
+namespace Integra.ViewModels;
+
+/// <summary>One catalog app as the UI sees it: its release, what is installed, and what it is doing right now.</summary>
+public sealed class AppItem : INotifyPropertyChanged
+{
+    private InstallRecord? _record;
+    private ReleaseInfo? _latest;
+    private CheckState _check = CheckState.Unchecked;
+    private bool _busy;
+    private string _busyText = "";
+    private double _progress = -1;
+    private string? _actionError;
+
+    // Semi-transparent tints read well on both the light and dark theme.
+    private static readonly SolidColorBrush Gray = new(Color.FromArgb(0x40, 0x80, 0x80, 0x80));
+    private static readonly SolidColorBrush Green = new(Color.FromArgb(0x40, 0x2E, 0xA0, 0x43));
+    private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush Blue = new(Color.FromArgb(0x40, 0x00, 0x78, 0xD4));
+    private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
+
+    public AppItem(CatalogEntry entry)
+    {
+        Entry = entry;
+        Icon = LoadImage(entry.Icon);
+        ListIcon = LoadImage(entry.Icon.Replace(".png", "-48.png", StringComparison.OrdinalIgnoreCase), fallback: entry.Icon);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public CatalogEntry Entry { get; }
+    public string Id => Entry.Id;
+    public string Name => Entry.Name;
+    public string Description => Entry.Description;
+    public BitmapImage? Icon { get; }
+    public BitmapImage? ListIcon { get; }
+    public Uri RepoUri => new(Entry.RepoUrl);
+    public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+
+    // ----- state set by SuiteManager -----
+
+    public InstallRecord? Record { get => _record; set { _record = value; Changed(); } }
+    public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
+    public CheckState Check { get => _check; set { _check = value; Changed(); } }
+    public string? ActionError { get => _actionError; set { _actionError = value; Changed(); } }
+
+    public bool IsBusy => _busy;
+    public string BusyText => _busyText;
+
+    public void BeginWork(string text)
+    {
+        _busy = true; _busyText = text; _progress = -1; _actionError = null;
+        Changed();
+    }
+
+    public void SetStage(string text) { _busyText = text; _progress = -1; Changed(); }
+
+    public void SetProgress(double fraction) { _progress = fraction; Changed(); }
+
+    public void EndWork() { _busy = false; _busyText = ""; _progress = -1; Changed(); }
+
+    // ----- derived values the XAML binds to -----
+
+    public bool UpdateAvailable => _record is not null && _latest is not null && VersionUtil.IsNewer(_latest.Version, _record.Version);
+
+    public AppStatus Status =>
+        _busy ? AppStatus.Working :
+        _actionError is not null ? AppStatus.Error :
+        _record is null ? AppStatus.NotInstalled :
+        UpdateAvailable ? AppStatus.UpdateAvailable : AppStatus.Installed;
+
+    public string StatusText => Status switch
+    {
+        AppStatus.NotInstalled => "Not installed",
+        AppStatus.Installed => "Installed",
+        AppStatus.UpdateAvailable => "Update available",
+        AppStatus.Working => "Working…",
+        _ => "Error",
+    };
+
+    public Brush ChipBrush => Status switch
+    {
+        AppStatus.Installed => Green,
+        AppStatus.UpdateAvailable => Amber,
+        AppStatus.Working => Blue,
+        AppStatus.Error => Red,
+        _ => Gray,
+    };
+
+    public string InstalledVersionText => _record is null ? "—" : "v" + _record.Version;
+
+    public string LatestVersionText => _latest is not null ? _latest.Tag :
+        _check switch
+        {
+            CheckState.NoRelease => "No release published yet",
+            CheckState.Failed => "Couldn't check",
+            _ => "Not checked yet",
+        };
+
+    public string PathText => _record switch
+    {
+        null => "—",
+        { Kind: InstallKind.Installer } => "Installed by its own setup (see Windows Settings > Apps)",
+        { Kind: InstallKind.Msix } r => (r.Path is { Length: > 0 } p ? p : "Windows app package"),
+        var r => r.Path ?? "—",
+    };
+
+    public string BusyLabel => _busy ? _busyText : "";
+    public bool ProgressVisible => _busy;
+    public bool ProgressIndeterminate => _progress < 0;
+    public double ProgressPercent => Math.Max(0, _progress) * 100;
+
+    public bool HasError => _actionError is not null;
+    public string ErrorText => _actionError ?? "";
+
+    public bool CanOpen => !_busy && _record is not null && InstallerService.CanOpen(_record);
+    public bool CanUninstall => !_busy && _record is not null;
+
+    /// <summary>Install or Update button in the detail panel.</summary>
+    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? "Install" : "Up to date";
+    public bool CanPrimary => !_busy && (UpdateAvailable || (_record is null && _check != CheckState.NoRelease));
+
+    /// <summary>The single button on a list row: Install, Update, or Open.</summary>
+    public string ListActionText => _record is null ? "Install" : UpdateAvailable ? "Update" : "Open";
+    public bool ListActionEnabled => !_busy && (_record is null ? _check != CheckState.NoRelease : UpdateAvailable || CanOpen);
+
+    public string UpdateSummary => _record is null || _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
+
+    // ----- plumbing -----
+
+    private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+    private static BitmapImage? LoadImage(string iconAddress, string? fallback = null)
+    {
+        try
+        {
+            var path = AppPaths.ResolveAsset(iconAddress);
+            if (!File.Exists(path) && fallback is not null) path = AppPaths.ResolveAsset(fallback);
+            if (!File.Exists(path)) return null;
+            return new BitmapImage(new Uri(path));
+        }
+        catch { return null; }
+    }
+}
