@@ -51,7 +51,7 @@ Release: push a tag such as `v0.1.0`; the *Release* workflow builds `Integra-<ve
 
 ## Icons
 
-The images in `src/Integra/Assets/Apps/` are placeholders (256 px `*.png` plus 48 px `*-48.png` for list rows). Replace them with final artwork, keeping the file names.
+`src/Integra/Assets/Apps/` holds each app's own mark, taken from its repository (Ocula's `Assets/`, Capta's `design/icons/Capta.ico`, Porta's `src/Porta/Assets/Porta.ico`, Scripta's `logo512.png`), as a 256 px `*.png` plus a 48 px `*-48.png` for list rows. `integra.png` and `integra.ico` are Integra's own mark: four tiles in the four apps' colours. If an app changes its icon, replace its file here and keep the name.
 
 ## Licence
 
