@@ -84,7 +84,7 @@ public sealed partial class MainWindow : Window
         _syncingToggle = true;
         ThemeToggle.IsOn = dark;
         _syncingToggle = false;
-        ThemeGlyph.Glyph = dark ? "" : ""; // moon : sun (Segoe Fluent Icons)
+        ThemeGlyph.Glyph = dark ? "\uE708" : "\uE706"; // moon : sun (Segoe Fluent Icons)
     }
 
     private void ThemeToggle_Toggled(object sender, RoutedEventArgs e)
