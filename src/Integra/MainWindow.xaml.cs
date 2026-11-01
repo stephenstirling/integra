@@ -80,15 +80,17 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the theme in effect (even when it comes from the system) without changing the saved choice.</summary>
     private void SyncToggle()
     {
+        var dark = RootGrid.ActualTheme == ElementTheme.Dark;
         _syncingToggle = true;
-        ThemeToggle.SelectedIndex = RootGrid.ActualTheme == ElementTheme.Dark ? 1 : 0;
+        ThemeToggle.IsOn = dark;
         _syncingToggle = false;
+        ThemeGlyph.Glyph = dark ? "" : ""; // moon : sun (Segoe Fluent Icons)
     }
 
-    private void ThemeToggle_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ThemeToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_syncingToggle || ThemeToggle.SelectedIndex < 0) return;
-        var choice = ThemeToggle.SelectedIndex == 1 ? ThemeChoice.Dark : ThemeChoice.Light;
+        if (_syncingToggle) return;
+        var choice = ThemeToggle.IsOn ? ThemeChoice.Dark : ThemeChoice.Light;
         App.Suite.Settings.Update(s => s.Theme = choice);
     }
 

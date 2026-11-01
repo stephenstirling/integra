@@ -33,7 +33,7 @@ Files for ARM64 or x86 are ignored. If a repository has no release yet, or is pr
 
 - **Apps**: pick an app on the left; the right side shows its version, path, and **Open / Install or Update / Uninstall**.
 - **Updates**: only apps with a newer release. **Update all**, **Check now**, and the last-checked time.
-- **Settings**: theme (System / Light / Dark; the header also has a Light | Dark toggle), automatic updates (off by default; apps that need their own setup are never updated silently), and a 12 h or 24 h check interval. Automatic updates and checks happen only while Integra is open.
+- **Settings**: theme (System / Light / Dark; the header also has a light/dark switch), automatic updates (off by default; apps that need their own setup are never updated silently), and a 12 h or 24 h check interval. Automatic updates and checks happen only while Integra is open.
 
 Integra manages the apps it installed itself. An app already installed another way (Store, own installer) isn't detected.
 

@@ -6,14 +6,14 @@ Fluent / WinUI 3, Mica backdrop, follows the system theme by default. There is *
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ [icon] Integra   Apps   Updates ①        ( Light | Dark )   ⚙ Settings     │
+│ [icon] Integra   Apps   Updates ①        [sun ⏽ moon]   ⚙ Settings     │
 ├────────────────────────────────────────────────────────────────────────────┤
 │                                  page                                      │
 └────────────────────────────────────────────────────────────────────────────┘
 ① a badge shows how many apps have an update
 ```
 
-- Header: Integra icon + wordmark, **Apps**, **Updates**, spacer, theme toggle (Light | Dark), **Settings**.
+- Header: Integra icon + wordmark, **Apps**, **Updates**, spacer, light/dark switch (sun and moon icon), **Settings**.
 - The toggle shows the theme in effect. Clicking it saves an explicit Light or Dark. Settings > Theme can return it to *System*.
 
 ## Apps page (list + detail)
