@@ -48,7 +48,7 @@ Only apps with a release newer than the installed version, each with an Update b
 
 ## Behaviour notes
 
-- Checks run at launch when the last one is older than the interval, then every interval while Integra is open.
+- Checks run at every launch (latest versions are not saved between runs), then every interval while Integra is open.
 - Installs and removals run one at a time.
 - A running app is never replaced: Integra asks you to close it first.
 - Failures never close the window; the affected app shows an Error with a plain-language reason.

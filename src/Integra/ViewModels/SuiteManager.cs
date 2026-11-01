@@ -67,8 +67,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
         await ValidateRecordsAsync();
 
-        // Check at launch when the last check is older than the chosen interval.
-        if (IsCheckDue()) await CheckNowAsync();
+        // Latest versions live only in memory, so every launch checks; the interval governs re-checks while open.
+        await CheckNowAsync();
 
         // Re-check while the window stays open (cheap: just compares timestamps).
         _timer = ui.CreateTimer();

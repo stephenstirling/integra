@@ -15,7 +15,7 @@ Integra is a small Windows app that installs, opens and updates the Stirling sui
 
 ## Privacy
 
-Integra contacts GitHub only when it checks for new releases (at launch if the last check is older than your chosen interval, and when you press **Check now**) and when it downloads an app you chose to install or update. The only identifying thing sent is the request header `Integra/0.1 (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 checksum GitHub publishes for the file when there is one.
+Integra contacts GitHub only when it checks for new releases (every time it starts, again every 12 or 24 hours while it stays open, and when you press **Check now**) and when it downloads an app you chose to install or update. The only identifying thing sent is the request header `Integra/0.1 (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 checksum GitHub publishes for the file when there is one.
 
 Integra's own settings and its list of installed apps live in `%LOCALAPPDATA%\Integra`. Removing an app never touches that app's own data.
 
