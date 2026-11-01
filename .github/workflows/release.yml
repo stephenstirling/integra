@@ -4,6 +4,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and attach the zip to (for example v0.1.0)
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +18,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -25,14 +32,20 @@ jobs:
       - name: Zip
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = "${{ inputs.tag || github.ref_name }}".TrimStart('v')
           Compress-Archive -Path publish\* -DestinationPath "Integra-$version-win-x64.zip"
 
-      - name: Create release
+      - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          gh release create "${{ github.ref_name }}" "Integra-$version-win-x64.zip" `
-            --title "Integra ${{ github.ref_name }}" --generate-notes
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $zip = "Integra-$version-win-x64.zip"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip --clobber
+          } else {
+            gh release create $tag $zip --title "Integra $tag" --generate-notes
+          }
