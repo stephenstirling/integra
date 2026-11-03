@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Integra.Models;
 using Integra.Services;
@@ -6,7 +7,10 @@ using Xunit.Abstractions;
 
 namespace Integra.Tests;
 
-/// <summary>Against the real GitHub. Run with INTEGRA_LIVE=1 and INTEGRA_FIXTURES set. Installs and removes Porta in a temporary folder.</summary>
+/// <summary>
+/// Against the real GitHub releases of Porta. Run with INTEGRA_LIVE=1 and INTEGRA_FIXTURES set (the fixtures supply a
+/// newer stand-in release, 0.2.1, to update to). Installs and removes Porta in a temporary folder and starts the real Porta.
+/// </summary>
 public class LiveTests : IsolatedInstallTest
 {
     private const string RealPortaThumbprint = "D341E7E329C364E1F5C20FD39D1A6536FE31DD10";
@@ -25,71 +29,120 @@ public class LiveTests : IsolatedInstallTest
         return GitHubReleaseClient.Parse(doc.RootElement);
     }
 
-    [LiveFact]
-    public async Task Real_v0_1_0_installs_runs_refuses_a_live_update_then_updates_and_uninstalls()
+    private ReleaseInfo StandIn021()
     {
-        // 1. The real release as GitHub publishes it. v0.1.0 predates integra-app.json and --quit.
-        var v010 = await RealReleaseAsync("v0.1.0");
-        Assert.DoesNotContain(v010.Assets, a => a.Name == ReleaseManifest.FileName);
-        var latest = await GitHubReleaseClient.GetLatestAsync(Fx.Porta);
-        _out.WriteLine($"Latest real release: {latest?.Tag}");
+        var github = new FakeGitHub();
+        var release = github.Add("v0.2.1", Fx.CopyRelease("0.2.1", Path.Combine(Work, "src")));
+        github.Install();   // from here on the network is the fake one; do real downloads first
+        return release;
+    }
 
-        var record = await InstallAsync(v010);                 // old way: GitHub's checksum only
-        Assert.Equal("0.1.0", record.Version);
-        Assert.Null(record.StopCommand);
-        Assert.True(File.Exists(record.Path));
+    private static void CloseByHand()
+    {
+        foreach (var p in Process.GetProcessesByName("Porta")) { p.Kill(); p.WaitForExit(5000); p.Dispose(); }
+    }
 
-        // 2. The real signature on the real file verifies as ours (and not as someone else's).
+    [LiveFact]
+    public async Task Real_v0_2_0_passes_the_manifest_checksum_and_signature_checks()
+    {
+        var release = await RealReleaseAsync("v0.2.0");
+        var entry = Fx.Porta;
+
+        // Manifest: read from the real release and accepted for this PC.
+        var manifest = await ReleaseManifest.TryLoadAsync(entry, release, CancellationToken.None);
+        Assert.NotNull(manifest);
+        Assert.Equal("porta", manifest!.Id);
+        Assert.Equal("v0.2.0", manifest.Tag);
+        Assert.Equal(RealPortaThumbprint, manifest.SignerThumbprint);
+        Assert.Equal("Porta.exe --quit", manifest.StopCommand);
+
+        // Checksums: GitHub's digest and SHA256SUMS.txt agree.
+        var zip = ReleaseManifest.PickAsset(manifest, release);
+        Assert.Equal("Porta-0.2.0-win-x64.zip", zip.Name);
+        var expected = await ReleaseManifest.ExpectedChecksumAsync(manifest, release, zip, CancellationToken.None);
+        Assert.Equal(zip.Sha256, expected);
+        _out.WriteLine($"zip sha256 {expected}");
+
+        // Install: downloads, checks the download against both, verifies the signature before moving into place.
+        var record = await InstallAsync(release);
+        Assert.Equal("0.2.0", record.Version);
+        Assert.Equal(RealPortaThumbprint, record.SignerThumbprint);
+        Assert.Equal("Porta.exe --quit", record.StopCommand);
+        Assert.StartsWith(Path.Combine(AppPaths.Apps, "porta", "0.2.0"), record.Path);
         SignatureVerifier.RequireSigner(record.Path!, RealPortaThumbprint);
         SignatureVerifier.RequireSigner(Path.ChangeExtension(record.Path!, ".dll"), RealPortaThumbprint);
-        Assert.Contains("different certificate",
-            Assert.Throws<UserFacingException>(() => SignatureVerifier.RequireSigner(record.Path!, "9F7493E52DD5590F5F3FFE178DE8923EEBBCA3A7")).Message);
+        Assert.Equal("Porta 0.2.0", Run(record.Path!, "--version", out var code));
+        Assert.Equal(0, code);
 
-        // 3. Running v0.1.0 can't be asked to quit, so an update must not touch it.
-        StartPorta(record.Path!, waitForStatus: false);
+        // The latest real release is this one, found the way Integra finds it.
+        var latest = await GitHubReleaseClient.GetLatestAsync(entry);
+        Assert.Equal(release.Tag, latest!.Tag);
+    }
+
+    [LiveFact]
+    public async Task Real_v0_2_0_is_removed_while_running_using_quit()
+    {
+        var record = await InstallAsync(await RealReleaseAsync("v0.2.0"));
+        StartPorta(record.Path!);
         Assert.True(PortaRunning());
-        var github = new FakeGitHub();
-        var next = github.Add("v0.2.0", Fx.CopyRelease("0.2.0", Path.Combine(Work, "src")));
-        github.Install();
-        var ex = await Assert.ThrowsAsync<UserFacingException>(() => InstallAsync(next, record));
-        Assert.Equal("Close Porta first, then try again.", ex.Message);
-        Assert.True(PortaRunning());
-        Assert.True(File.Exists(record.Path));
 
-        // 4. Once the person has closed it, the update goes through.
-        foreach (var p in System.Diagnostics.Process.GetProcessesByName("Porta")) { p.Kill(); p.WaitForExit(5000); p.Dispose(); }
-        var updated = await InstallAsync(next, record);
-        Assert.Equal("0.2.0", updated.Version);
-        Assert.Equal("Porta.exe --quit", updated.StopCommand);
-        Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.1.0")));
+        await Installer.UninstallAsync(Fx.Porta, record, _ => { }, CancellationToken.None);
 
-        // 5. Uninstall.
-        await Installer.UninstallAsync(Fx.Porta, updated, _ => { }, CancellationToken.None);
+        Assert.False(PortaRunning());
         Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta")));
     }
 
     [LiveFact]
-    public async Task The_latest_real_release_installs_when_it_has_an_app_description()
+    public async Task Real_v0_2_0_is_updated_while_running_using_quit()
     {
-        GitHubReleaseClient.ResetNetworkForTests();
-        var latest = await GitHubReleaseClient.GetLatestAsync(Fx.Porta);
-        Assert.NotNull(latest);
-        if (!latest!.Assets.Any(a => a.Name == ReleaseManifest.FileName))
-        {
-            _out.WriteLine($"NOT EXERCISED: the latest real release ({latest.Tag}) has no {ReleaseManifest.FileName} yet.");
-            return;
-        }
-
-        var record = await InstallAsync(latest);
-        Assert.Equal(latest.Version, record.Version);
-        Assert.Equal(RealPortaThumbprint, record.SignerThumbprint);
-        Assert.Equal("Porta.exe --quit", record.StopCommand);
-
+        var record = await InstallAsync(await RealReleaseAsync("v0.2.0"));
         StartPorta(record.Path!);
-        Assert.True(await AppStopper.StopAsync(record.Path, record.StopCommand, CancellationToken.None));
-        Assert.False(PortaRunning());
+        Assert.True(PortaRunning());
 
-        await Installer.UninstallAsync(Fx.Porta, record, _ => { }, CancellationToken.None);
+        var stages = new List<string>();
+        var updated = await InstallAsync(StandIn021(), record, stages.Add);
+
+        Assert.Contains("Closing Porta…", stages);
+        Assert.False(PortaRunning());
+        Assert.Equal("0.2.1", updated.Version);
+        Assert.Equal("Porta 0.2.1", Run(updated.Path!, "--version", out _));
+        Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.2.0")));
+    }
+
+    [LiveFact]
+    public async Task Real_v0_1_0_to_v0_2_0_says_close_Porta_first_then_works_once_closed_by_hand()
+    {
+        // The real v0.1.0 (no manifest, no --quit) installs the old way.
+        var v010 = await RealReleaseAsync("v0.1.0");
+        Assert.DoesNotContain(v010.Assets, a => a.Name == ReleaseManifest.FileName);
+        var old = await InstallAsync(v010);
+        Assert.Equal("0.1.0", old.Version);
+        Assert.Null(old.StopCommand);
+        SignatureVerifier.RequireSigner(old.Path!, RealPortaThumbprint);   // the real v0.1.0 is signed with the same real certificate
+
+        StartPorta(old.Path!, waitForStatus: false);
+        Assert.True(PortaRunning());
+
+        // Update to the real v0.2.0 while v0.1.0 runs: refused, and nothing is closed or changed.
+        var v020 = await RealReleaseAsync("v0.2.0");
+        var ex = await Assert.ThrowsAsync<UserFacingException>(() => InstallAsync(v020, old));
+        Assert.Equal("Close Porta first, then try again.", ex.Message);
+        Assert.True(PortaRunning());
+        Assert.True(File.Exists(old.Path));
+        Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.2.0")));
+
+        // Closed by hand, the same update works.
+        CloseByHand();
+        var updated = await InstallAsync(v020, old);
+        Assert.Equal("0.2.0", updated.Version);
+        Assert.Equal("Porta.exe --quit", updated.StopCommand);
+        Assert.Equal(RealPortaThumbprint, updated.SignerThumbprint);
+        Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.1.0")));
+
+        // And from here on Integra can close it itself.
+        StartPorta(updated.Path!);
+        await Installer.UninstallAsync(Fx.Porta, updated, _ => { }, CancellationToken.None);
+        Assert.False(PortaRunning());
         Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta")));
     }
 }
