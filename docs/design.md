@@ -60,6 +60,9 @@ Only apps with a release newer than the installed version, each with an Update b
 | `Assets/catalog.json` | The four apps (id, name, description, GitHub owner/repo, order, icon) |
 | `Services/GitHubReleaseClient.cs` | The only network code: latest release lookup and download (GitHub hosts only, checksum check) |
 | `Services/InstallerService.cs` | Picks the release file, installs MSIX / portable zip / setup, opens, uninstalls |
+| `Services/ReleaseManifest.cs`, `Models/AppManifest.cs` | Reads and checks a release's `integra-app.json`; picks the file; both checksums |
+| `Services/SignatureVerifier.cs` | Checks an exe's signature is intact and made by the expected certificate |
+| `Services/AppStopper.cs` | Closes a running app with its `stopCommand` and waits for it to go |
 | `Services/SettingsService.cs` | Settings and the installed-apps list, as JSON in `%LOCALAPPDATA%\Integra` |
 | `ViewModels/AppItem.cs`, `SuiteManager.cs` | State the pages bind to; check, install, update, uninstall |
 | `Pages/` | Apps, Updates, Settings |
