@@ -53,24 +53,42 @@ public sealed class InstallerService
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
         IProgress<double> download, Action<string> stage, CancellationToken ct)
     {
-        var asset = PickAsset(release)
-            ?? throw new UserFacingException(
-                $"{entry.Name} {release.Tag} has no file Integra can install. Its GitHub release needs an .msix, .msixbundle, .zip, .msi or .exe for 64-bit Windows.");
+        // A release with an integra-app.json says exactly which file to take and how to check it. Older releases
+        // (no such file) are installed the old way, with only GitHub's own checksum to go on.
+        stage("Reading the release…");
+        var manifest = await ReleaseManifest.TryLoadAsync(entry, release, ct).ConfigureAwait(false);
+
+        string? expectedSha = null;
+        ReleaseAsset asset;
+        if (manifest is not null)
+        {
+            asset = ReleaseManifest.PickAsset(manifest, release);
+            expectedSha = await ReleaseManifest.ExpectedChecksumAsync(manifest, release, asset, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            asset = PickAsset(release)
+                ?? throw new UserFacingException(
+                    $"{entry.Name} {release.Tag} has no file Integra can install. Its GitHub release needs an .msix, .msixbundle, .zip, .msi or .exe for 64-bit Windows.");
+        }
 
         // Only the plain file name is used, never a path from the release.
         var fileName = Path.GetFileName(asset.Name);
         var file = Path.Combine(AppPaths.Downloads, entry.Id, fileName);
 
         stage("Downloading…");
-        await GitHubReleaseClient.DownloadAsync(asset, file, download, ct).ConfigureAwait(false);
+        var actualSha = await GitHubReleaseClient.DownloadAsync(asset, file, download, ct).ConfigureAwait(false);
 
         try
         {
+            if (expectedSha is not null && !string.Equals(actualSha, expectedSha, StringComparison.Ordinal))
+                throw new UserFacingException($"The downloaded {fileName} doesn't match the checksum in the release, so it was thrown away.");
+
             var ext = Path.GetExtension(fileName).ToLowerInvariant();
             return ext switch
             {
                 ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                ".zip" => await InstallPortableAsync(entry, release, existing, file, fileName, stage, ct).ConfigureAwait(false),
+                ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
                 _ => await RunSetupAsync(entry, release, file, fileName, ext, stage, ct).ConfigureAwait(false),
             };
         }
@@ -133,24 +151,64 @@ public sealed class InstallerService
     // ----- portable zip -----
 
     private static async Task<InstallRecord> InstallPortableAsync(
-        CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
+        CatalogEntry entry, ReleaseInfo release, AppManifest? manifest, InstallRecord? existing,
         string file, string fileName, Action<string> stage, CancellationToken ct)
     {
-        stage("Unpacking…");
         var appsRoot = Path.Combine(AppPaths.Apps, entry.Id);
         var target = Path.Combine(appsRoot, SafeSegment(release.Version));
 
-        if (existing?.ExeName is { Length: > 0 } exeName && IsProcessRunning(exeName))
-            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+        await EnsureStoppedAsync(entry, existing, stage, ct).ConfigureAwait(false);
 
-        string exe = await Task.Run(() =>
+        stage("Unpacking…");
+        string exe;
+        if (manifest is null)
         {
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-            Directory.CreateDirectory(target);
-            ExtractSafely(file, target, ct);
-            return FindMainExe(target, entry)
-                ?? throw new UserFacingException($"The {entry.Name} download doesn't contain a program (.exe) to run.");
-        }, ct).ConfigureAwait(false);
+            exe = await Task.Run(() =>
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+                Directory.CreateDirectory(target);
+                ExtractSafely(file, target, ct);
+                return FindMainExe(target, entry)
+                    ?? throw new UserFacingException($"The {entry.Name} download doesn't contain a program (.exe) to run.");
+            }, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            // Unpack beside the final folder and check the signature there, so a bad download never replaces a working install.
+            // The manifest's installDir is only a hint; the app always goes into Integra's own folder.
+            var staging = target + ".new";
+            try
+            {
+                var stagedExe = await Task.Run(() =>
+                {
+                    if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+                    Directory.CreateDirectory(staging);
+                    ExtractSafely(file, staging, ct);
+                    return FindNamedExe(staging, manifest.Exe)
+                        ?? throw new UserFacingException($"The {entry.Name} download doesn't contain {manifest.Exe}.");
+                }, ct).ConfigureAwait(false);
+
+                stage("Checking the signature…");
+                await Task.Run(() =>
+                {
+                    SignatureVerifier.RequireSigner(stagedExe, manifest.SignerThumbprint);
+                    // The exe may only be a launcher for a same-named .dll (Porta.exe + Porta.dll); that is signed too.
+                    var sibling = Path.ChangeExtension(stagedExe, ".dll");
+                    if (File.Exists(sibling)) SignatureVerifier.RequireSigner(sibling, manifest.SignerThumbprint);
+                }, ct).ConfigureAwait(false);
+
+                exe = await Task.Run(() =>
+                {
+                    if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+                    Directory.Move(staging, target);
+                    return Path.Combine(target, Path.GetRelativePath(staging, stagedExe));
+                }, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { /* ignore */ }
+            }
+        }
 
         // Remove older unpacked versions; if one is locked, leave it for next time.
         await Task.Run(() =>
@@ -170,9 +228,29 @@ public sealed class InstallerService
             Path = exe,
             ExeName = Path.GetFileName(exe),
             AssetName = fileName,
+            StopCommand = manifest is { StopCommand.Length: > 0 } ? manifest.StopCommand : null,
+            SignerThumbprint = manifest is null ? null : ReleaseManifest.NormalizeThumbprint(manifest.SignerThumbprint),
             InstalledAt = DateTimeOffset.UtcNow,
         };
     }
+
+    /// <summary>
+    /// If the installed copy is running, asks it to close using the stop command its own release described.
+    /// Apps without one (Porta v0.1.0) are never closed for the person: they get the "Close it first" message.
+    /// </summary>
+    private static async Task EnsureStoppedAsync(CatalogEntry entry, InstallRecord? record, Action<string> stage, CancellationToken ct)
+    {
+        if (record?.ExeName is not { Length: > 0 } exeName || !IsProcessRunning(exeName)) return;
+
+        stage($"Closing {entry.Name}…");
+        if (!await AppStopper.StopAsync(record.Path, record.StopCommand, ct).ConfigureAwait(false))
+            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+    }
+
+    private static string? FindNamedExe(string folder, string exeName) =>
+        Directory.EnumerateFiles(folder, exeName, SearchOption.AllDirectories)
+            .OrderBy(p => p.Count(c => c == Path.DirectorySeparatorChar))
+            .FirstOrDefault();
 
     private static void ExtractSafely(string zipPath, string destination, CancellationToken ct)
     {
@@ -279,8 +357,7 @@ public sealed class InstallerService
     /// <summary>Removes the app. The app's own data and settings are left alone.</summary>
     public async Task UninstallAsync(CatalogEntry entry, InstallRecord record, Action<string> stage, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(record.ExeName) && IsProcessRunning(record.ExeName))
-            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+        await EnsureStoppedAsync(entry, record, stage, ct).ConfigureAwait(false);
 
         switch (record.Kind)
         {

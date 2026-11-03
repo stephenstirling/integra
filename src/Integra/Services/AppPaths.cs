@@ -5,7 +5,7 @@ namespace Integra.Services;
 /// <summary>Everything Integra stores lives under %LOCALAPPDATA%\Integra. Nothing is written elsewhere.</summary>
 public static class AppPaths
 {
-    public static string Root { get; } = Path.Combine(
+    public static string Root { get; internal set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Integra");
 
     public static string SettingsFile => Path.Combine(Root, "settings.json");
