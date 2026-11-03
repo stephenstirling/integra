@@ -41,6 +41,10 @@ public sealed class InstallRecord
     /// <summary>Msix only: "PackageFamilyName!AppId", used to launch through the shell.</summary>
     public string? LaunchTarget { get; set; }
     public string AssetName { get; set; } = "";
+    /// <summary>Portable apps released with an integra-app.json: how to close this installed version (e.g. "Porta.exe --quit"). Null when its release had none.</summary>
+    public string? StopCommand { get; set; }
+    /// <summary>Portable apps released with an integra-app.json: the certificate thumbprint the exe was verified against.</summary>
+    public string? SignerThumbprint { get; set; }
     public DateTimeOffset InstalledAt { get; set; }
 }
 

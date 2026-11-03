@@ -12,7 +12,18 @@ namespace Integra.Services;
 /// </summary>
 public static class GitHubReleaseClient
 {
-    private static readonly HttpClient Http = CreateClient();
+    private static HttpClient Http = CreateClient();
+
+    /// <summary>Tests only: replaces the network so a fake GitHub can be used. The host rules below still apply.</summary>
+    internal static void UseHandlerForTests(HttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
+        Http = client;
+    }
+
+    /// <summary>Tests only: goes back to the real network after <see cref="UseHandlerForTests"/>.</summary>
+    internal static void ResetNetworkForTests() => Http = CreateClient();
 
     private static HttpClient CreateClient()
     {
@@ -102,8 +113,53 @@ public static class GitHubReleaseClient
         (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
          uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Downloads a release asset to <paramref name="destination"/> and checks its SHA-256 when GitHub gave one.</summary>
-    public static async Task DownloadAsync(ReleaseAsset asset, string destination, IProgress<double>? progress, CancellationToken ct)
+    /// <summary>
+    /// Downloads a small text release file (the app description, the checksum list) and returns its text. Refuses
+    /// non-GitHub addresses and anything over <paramref name="maxBytes"/>, and checks its SHA-256 when GitHub gave one.
+    /// </summary>
+    public static async Task<string> GetTextAsync(ReleaseAsset asset, int maxBytes, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsAllowedHost(uri))
+            throw new UserFacingException("The download address isn't a GitHub address, so Integra won't use it.");
+        if (asset.Size > maxBytes)
+            throw new UserFacingException($"{asset.Name} is much bigger than expected, so Integra won't use it.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var finalUri = response.RequestMessage?.RequestUri;
+            if (finalUri is null || !IsAllowedHost(finalUri))
+                throw new UserFacingException("The download was redirected away from GitHub, so Integra stopped it.");
+
+            await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            int read;
+            while ((read = await input.ReadAsync(chunk, timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > maxBytes) throw new UserFacingException($"{asset.Name} is much bigger than expected, so Integra won't use it.");
+            }
+            var bytes = buffer.ToArray();
+            if (asset.Sha256 is not null && !string.Equals(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), asset.Sha256, StringComparison.Ordinal))
+                throw new UserFacingException($"{asset.Name} doesn't match the checksum GitHub published for it, so it was thrown away.");
+            return System.Text.Encoding.UTF8.GetString(bytes);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new UserFacingException("GitHub didn't answer in time. Check the connection and try again.");
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new UserFacingException("The download failed. Check the internet connection and try again.", ex);
+        }
+    }
+
+    /// <summary>Downloads a release asset to <paramref name="destination"/>, checks its SHA-256 when GitHub gave one, and returns the lower-case SHA-256 of what was downloaded.</summary>
+    public static async Task<string> DownloadAsync(ReleaseAsset asset, string destination, IProgress<double>? progress, CancellationToken ct)
     {
         if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsAllowedHost(uri))
             throw new UserFacingException("The download address isn't a GitHub address, so Integra won't use it.");
@@ -139,14 +195,12 @@ public static class GitHubReleaseClient
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             }
 
-            if (asset.Sha256 is not null)
-            {
-                var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
-                if (!string.Equals(actual, asset.Sha256, StringComparison.Ordinal))
+            var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+            if (asset.Sha256 is not null && !string.Equals(actual, asset.Sha256, StringComparison.Ordinal))
                     throw new UserFacingException("The downloaded file doesn't match the checksum GitHub published for it, so it was thrown away.");
-            }
 
             File.Move(part, destination, overwrite: true);
+            return actual;
         }
         catch (HttpRequestException ex)
         {
