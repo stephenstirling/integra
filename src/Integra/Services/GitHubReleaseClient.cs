@@ -22,6 +22,9 @@ public static class GitHubReleaseClient
         Http = client;
     }
 
+    /// <summary>Tests only: goes back to the real network after <see cref="UseHandlerForTests"/>.</summary>
+    internal static void ResetNetworkForTests() => Http = CreateClient();
+
     private static HttpClient CreateClient()
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true })
