@@ -34,5 +34,14 @@
     "repo": "scripta",
     "order": 4,
     "icon": "ms-appx:///Assets/Apps/scripta.png"
+  },
+  {
+    "id": "arca",
+    "name": "Arca",
+    "description": "Archive manager: ZIP, 7z, RAR and more",
+    "owner": "stephenstirling",
+    "repo": "arca",
+    "order": 5,
+    "icon": "ms-appx:///Assets/Apps/arca.png"
   }
 ]

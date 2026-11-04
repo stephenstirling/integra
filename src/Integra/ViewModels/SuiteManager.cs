@@ -97,6 +97,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         Make("capta", "Capta", "HDR screen capture", 2),
         Make("porta", "Porta", "System search and launcher", 3),
         Make("scripta", "Scripta", "Documents and PDF", 4),
+        Make("arca", "Arca", "Archive manager: ZIP, 7z, RAR and more", 5),
     };
 
     private static CatalogEntry Make(string id, string name, string description, int order) => new()
