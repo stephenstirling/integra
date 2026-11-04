@@ -34,20 +34,40 @@ public static class ReleaseManifest
     public static void Validate(AppManifest m, CatalogEntry entry, ReleaseInfo release, Version windows)
     {
         UserFacingException Bad(string why) => new($"{entry.Name} {release.Tag} can't be installed: its {FileName} {why}.");
+        string Required(string? value, string field)
+        {
+            if (string.IsNullOrWhiteSpace(value)) throw Bad($"has a missing or empty '{field}'");
+            return value;
+        }
 
+        if (m is null) throw Bad("is empty");
+        if (entry is null || release is null || windows is null) throw Bad("can't be checked because release information is incomplete");
         if (m.Schema != 1) throw new UserFacingException($"{entry.Name} {release.Tag} uses a newer app description (schema {m.Schema}) than this Integra understands. Update Integra first.");
-        if (!m.Id.Equals(entry.Id, StringComparison.OrdinalIgnoreCase)) throw Bad($"is for '{m.Id}', not '{entry.Id}'");
-        if (!m.Repo.Equals(entry.RepoSlug, StringComparison.OrdinalIgnoreCase)) throw Bad($"names the repository '{m.Repo}', not '{entry.RepoSlug}'");
-        if (!m.Arch.Equals("x64", StringComparison.OrdinalIgnoreCase)) throw Bad($"is for '{m.Arch}', but Integra installs 64-bit (x64) apps");
-        if (m.Tag != release.Tag || m.Version != release.Version) throw Bad($"says version {m.Version} ({m.Tag}), but the release is {release.Version} ({release.Tag})");
 
-        if (!IsPlainFileName(m.Exe) || !m.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw Bad("has an invalid 'exe' name");
-        if (!IsPlainFileName(m.ChecksumAsset)) throw Bad("has an invalid 'checksumAsset' name");
-        if (string.IsNullOrWhiteSpace(m.AssetPattern) || m.AssetPattern.IndexOfAny(new[] { '/', '\\' }) >= 0) throw Bad("has an invalid 'assetPattern'");
-        if (NormalizeThumbprint(m.SignerThumbprint) is null) throw Bad("has no valid 'signerThumbprint' (40 hex characters)");
-        if (m.StopCommand.Length > 0 && ParseStopCommand(m.StopCommand, m.Exe) is null) throw Bad("has a 'stopCommand' Integra won't run (it must be the app's exe plus simple --switches)");
+        var id = Required(m.Id, "id");
+        var repo = Required(m.Repo, "repo");
+        var arch = Required(m.Arch, "arch");
+        var tag = Required(m.Tag, "tag");
+        var version = Required(m.Version, "version");
+        var exe = Required(m.Exe, "exe");
+        var checksumAsset = Required(m.ChecksumAsset, "checksumAsset");
+        var assetPattern = Required(m.AssetPattern, "assetPattern");
+        var signerThumbprint = Required(m.SignerThumbprint, "signerThumbprint");
+        var minWindows = Required(m.MinWindows, "minWindows");
+        var stopCommand = m.StopCommand ?? "";
 
-        if (!Version.TryParse(m.MinWindows, out var min)) throw Bad($"has an invalid 'minWindows' ('{m.MinWindows}')");
+        if (!id.Equals(entry.Id, StringComparison.OrdinalIgnoreCase)) throw Bad($"is for '{id}', not '{entry.Id}'");
+        if (!repo.Equals(entry.RepoSlug, StringComparison.OrdinalIgnoreCase)) throw Bad($"names the repository '{repo}', not '{entry.RepoSlug}'");
+        if (!arch.Equals("x64", StringComparison.OrdinalIgnoreCase)) throw Bad($"is for '{arch}', but Integra installs 64-bit (x64) apps");
+        if (tag != release.Tag || version != release.Version) throw Bad($"says version {version} ({tag}), but the release is {release.Version} ({release.Tag})");
+
+        if (!IsPlainFileName(exe) || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw Bad("has an invalid 'exe' name");
+        if (!IsPlainFileName(checksumAsset)) throw Bad("has an invalid 'checksumAsset' name");
+        if (assetPattern.IndexOfAny(new[] { '/', '\\' }) >= 0) throw Bad("has an invalid 'assetPattern'");
+        if (NormalizeThumbprint(signerThumbprint) is null) throw Bad("has no valid 'signerThumbprint' (40 hex characters)");
+        if (stopCommand.Length > 0 && ParseStopCommand(stopCommand, exe) is null) throw Bad("has a 'stopCommand' Integra won't run (it must be the app's exe plus simple --switches)");
+
+        if (!Version.TryParse(minWindows, out var min)) throw Bad($"has an invalid 'minWindows' ('{minWindows}')");
         if (windows < min)
             throw new UserFacingException($"{entry.Name} {release.Tag} needs Windows {min} or newer. This PC has {windows}.");
     }
@@ -57,7 +77,7 @@ public static class ReleaseManifest
     {
         var pattern = GlobToRegex(m.AssetPattern);
         var matches = release.Assets.Where(a => pattern.IsMatch(a.Name)).ToList();
-        if (m.Asset.Length > 0) matches = matches.Where(a => a.Name.Equals(m.Asset, StringComparison.Ordinal)).ToList();
+        if (!string.IsNullOrEmpty(m.Asset)) matches = matches.Where(a => a.Name.Equals(m.Asset, StringComparison.Ordinal)).ToList();
         if (matches.Count != 1)
             throw new UserFacingException($"{m.Name} {release.Tag}: expected exactly one file matching '{m.AssetPattern}' but found {matches.Count}.");
         if (!matches[0].Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))

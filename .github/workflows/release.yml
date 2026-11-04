@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag whose release gets the files; built from the branch the run starts on (for example v0.1.0)
+        description: Existing tag to build and publish (for example v0.1.0)
         required: true
 
 permissions:
@@ -18,6 +18,72 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Verify release tag and source commit
+        id: release-meta
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          $tag = if ($env:EVENT_NAME -eq "workflow_dispatch") { $env:INPUT_TAG } else { $env:REF_NAME }
+          if ($tag -notmatch '^v[0-9]+\\.[0-9]+\\.[0-9]+([-.][0-9A-Za-z.-]+)?
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish (self-contained, win-x64)
+        run: >
+          dotnet publish src/Integra/Integra.csproj -c Release -p:Platform=x64 -r win-x64
+          --self-contained -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.release-meta.outputs.version }}"
+          Compress-Archive -Path publish\* -DestinationPath "Integra-$version-win-x64.zip"
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.tag || github.ref_name }}".TrimStart('v')
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source ?? "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\publish" installer\Integra.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Move-Item "installer-out\Integra-$version-win-x64-setup.exe" .
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.release-meta.outputs.tag }}"
+          $version = "${{ steps.release-meta.outputs.version }}"
+          $files = @("Integra-$version-win-x64.zip", "Integra-$version-win-x64-setup.exe")
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --title "Integra $tag" --generate-notes
+          }
+) {
+            throw "Invalid release tag '$tag'. Expected a version tag such as v1.2.3."
+          }
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch tag $tag." }
+          $tagCommit = (git rev-parse "refs/tags/$tag^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Tag $tag does not resolve to a commit." }
+          $headCommit = (git rev-parse HEAD).Trim()
+          if ($tagCommit -ne $headCommit) {
+            throw "Checkout mismatch: tag $tag resolves to $tagCommit but the workflow checked out $headCommit."
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$($tag.TrimStart('v'))" >> $env:GITHUB_OUTPUT
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
