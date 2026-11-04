@@ -21,7 +21,7 @@ public sealed partial class SettingsPage : Page
         ThemeBox.SelectedIndex = (int)s.Theme;
         AutoSwitch.IsOn = s.AutoUpdate;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
-        VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © 2026 Stephen Stirling";
+        VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © Stephen Stirling";
         _loading = false;
     }
 
