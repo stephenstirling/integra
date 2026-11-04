@@ -20,16 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: \${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - name: Verify release tag and source commit
         id: release-meta
         shell: pwsh
         env:
-          INPUT_TAG: \${{ inputs.tag }}
-          REF_NAME: \${{ github.ref_name }}
-          EVENT_NAME: \${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           $tag = if ($env:EVENT_NAME -eq "workflow_dispatch") { $env:INPUT_TAG } else { $env:REF_NAME }
           if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$') {
@@ -58,17 +58,17 @@ jobs:
       - name: Zip
         shell: pwsh
         env:
-          VERSION: \${{ steps.release-meta.outputs.version }}
+          VERSION: ${{ steps.release-meta.outputs.version }}
         run: |
           Compress-Archive -Path publish\* -DestinationPath "Integra-$env:VERSION-win-x64.zip"
 
       - name: Build installer
         shell: pwsh
         env:
-          VERSION: \${{ steps.release-meta.outputs.version }}
+          VERSION: ${{ steps.release-meta.outputs.version }}
         run: |
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y }
-          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source ?? "$\{env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source ?? "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" installer\Integra.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Move-Item "installer-out\Integra-$env:VERSION-win-x64-setup.exe" .
@@ -76,9 +76,9 @@ jobs:
       - name: Publish release
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ steps.release-meta.outputs.tag }}
-          VERSION: \${{ steps.release-meta.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release-meta.outputs.tag }}
+          VERSION: ${{ steps.release-meta.outputs.version }}
         run: |
           $files = @("Integra-$env:VERSION-win-x64.zip", "Integra-$env:VERSION-win-x64-setup.exe")
           gh release view $env:RELEASE_TAG *> $null
