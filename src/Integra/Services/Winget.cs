@@ -1,3 +1,4 @@
+using Integra.Models;
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
