@@ -10,8 +10,15 @@ public class ThirdPartyTests
     private static JsonElement Releases(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     private static string Release(string tag, bool draft = false, bool pre = false, params string[] assets) =>
-        $$"""{"tag_name":"{{tag}}","draft":{{draft.ToString().ToLowerInvariant()}},"prerelease":{{pre.ToString().ToLowerInvariant()}},"html_url":"https://github.com/o/r/releases/tag/{{tag}}","body":"",
-          "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":10,"browser_download_url":"https://github.com/o/r/releases/download/{{tag}}/{{a}}"}"""))}}]}""";
+        JsonSerializer.Serialize(new
+        {
+            tag_name = tag,
+            draft,
+            prerelease = pre,
+            html_url = "https://github.com/o/r/releases/tag/" + tag,
+            body = "",
+            assets = assets.Select(a => new { name = a, size = 10, browser_download_url = $"https://github.com/o/r/releases/download/{tag}/{a}" }),
+        });
 
     [Fact]
     public void The_tag_prefix_is_removed_from_the_version()
