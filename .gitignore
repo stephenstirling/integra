@@ -34,3 +34,10 @@ launchSettings.json.user
 Thumbs.db
 .DS_Store
 installer-out/
+
+# Code-signing keys: never commit
+*.pfx
+*.p12
+*.snk
+Integra-signing*
+*password*.txt
