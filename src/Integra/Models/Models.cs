@@ -27,9 +27,25 @@ public sealed class CatalogEntry
     /// <summary>When a release offers both a .exe and an .msi, the extension to prefer (for example ".exe").</summary>
     public string PreferExtension { get; init; } = "";
 
+    /// <summary>How to recognise a copy installed outside Integra. Omitted: match the program name and, for suite apps, the publisher.</summary>
+    public DetectRule? Detect { get; init; }
+
     [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";
     [JsonIgnore] public string RepoUrl => $"https://github.com/{Owner}/{Repo}";
+}
+
+/// <summary>Catalog hints for finding an app that was installed by its own setup or the Store.</summary>
+public sealed class DetectRule
+{
+    /// <summary>MSIX package name (for example "StephenStirling.Capta"), checked first.</summary>
+    public string PackageName { get; init; } = "";
+    /// <summary>Name shown in Windows' installed-programs list. Empty means the catalog name.</summary>
+    public string DisplayName { get; init; } = "";
+    /// <summary>Text the program's publisher must contain. Empty means any publisher.</summary>
+    public string Publisher { get; init; } = "";
+    /// <summary>Program file to look for in the install folder when Windows doesn't say which file starts the app.</summary>
+    public string ExeName { get; init; } = "";
 }
 
 public enum InstallKind
@@ -61,6 +77,11 @@ public sealed class InstallRecord
     /// <summary>Portable apps released with an integra-app.json: the certificate thumbprint the exe was verified against.</summary>
     public string? SignerThumbprint { get; set; }
     public DateTimeOffset InstalledAt { get; set; }
+
+    /// <summary>"detected" for a copy Windows already had when Integra looked; empty for installs Integra made. Detected records live in memory only.</summary>
+    public string Origin { get; set; } = "";
+    [JsonIgnore] public bool IsDetected => Origin == DetectedOrigin;
+    public const string DetectedOrigin = "detected";
 }
 
 public sealed class ReleaseAsset

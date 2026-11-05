@@ -83,7 +83,15 @@ public sealed class AppItem : INotifyPropertyChanged
 
     // ----- derived values the XAML binds to -----
 
-    public bool UpdateAvailable => _record is not null && _latest is not null && VersionUtil.IsNewer(_latest.Version, _record.Version);
+    public bool UpdateAvailable =>
+        _record is not null && _latest is not null
+        && !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
+        && VersionUtil.IsNewer(_latest.Version, _record.Version);
+
+    public bool IsDetected => _record?.IsDetected == true;
+    public string DetectedNote => IsDetected
+        ? "Found on this PC, installed outside Integra. Integra can check GitHub for newer versions and update it; it only changes this copy when you click Update."
+        : "";
 
     public AppStatus Status =>
         _busy ? AppStatus.Working :
@@ -122,6 +130,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string PathText => _record switch
     {
         null => "—",
+        { Kind: InstallKind.Installer, Path: { Length: > 0 } p } r when r.IsDetected => p,
         { Kind: InstallKind.Installer } => "Installed by its own setup (see Windows Settings > Apps)",
         { Kind: InstallKind.Msix } r => (r.Path is { Length: > 0 } p ? p : "Windows app package"),
         var r => r.Path ?? "—",

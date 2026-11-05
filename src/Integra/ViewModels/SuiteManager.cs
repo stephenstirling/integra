@@ -65,6 +65,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } };
 
         await ValidateRecordsAsync();
+        await DetectInstalledAsync();
 
         // Latest versions live only in memory, so every launch checks; the interval governs re-checks while open.
         await CheckNowAsync();
@@ -166,6 +167,24 @@ public sealed class SuiteManager : INotifyPropertyChanged
         RebuildUpdatable();
     }
 
+    /// <summary>Marks apps Windows already has (installed by their own setup or the Store) as installed, in memory only.</summary>
+    private async Task DetectInstalledAsync()
+    {
+        try
+        {
+            var missing = _allItems.Where(a => a.Record is null).ToList();
+            if (missing.Count == 0) return;
+            var found = await InstalledAppDetector.DetectAsync(missing.Select(a => a.Entry), CancellationToken.None);
+            foreach (var item in missing)
+                if (found.TryGetValue(item.Id, out var record)) item.Record = record;
+        }
+        catch
+        {
+            // Detection is a convenience; if Windows can't be asked, the apps simply show as not installed.
+        }
+        RebuildUpdatable();
+    }
+
     // ---------- checking for updates ----------
 
     public async Task CheckNowAsync()
@@ -242,7 +261,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             item.Check = CheckState.Ok;
 
             var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
-            var record = await _installer.InstallAsync(item.Entry, release, item.Record, progress, StageFor(item), CancellationToken.None);
+            var record = await _installer.InstallAsync(item.Entry, release, item.IsDetected ? null : item.Record, progress, StageFor(item), CancellationToken.None);
 
             _store.Set(record);
             item.Record = record;
@@ -264,7 +283,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         foreach (var item in Updatable.ToList())
         {
             // Setup-program apps need a person at the screen, and third-party apps are only ever updated by an explicit click.
-            if (automatic && (item.Record?.Kind == InstallKind.Installer || item.IsThirdParty)) continue;
+            if (automatic && (item.Record?.Kind == InstallKind.Installer || item.IsThirdParty || item.IsDetected)) continue;
             await InstallOrUpdateAsync(item);
         }
     }

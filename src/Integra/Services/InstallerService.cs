@@ -334,6 +334,7 @@ public sealed class InstallerService
     {
         InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
         InstallKind.Portable => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
+        InstallKind.Installer => record.IsDetected && !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
         _ => false,
     };
 
@@ -344,7 +345,7 @@ public sealed class InstallerService
             case InstallKind.Msix when !string.IsNullOrEmpty(record.LaunchTarget):
                 Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{record.LaunchTarget}") { UseShellExecute = true });
                 break;
-            case InstallKind.Portable when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
+            case InstallKind.Portable or InstallKind.Installer when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
                 Process.Start(new ProcessStartInfo(record.Path)
                 {
                     UseShellExecute = true,
@@ -359,6 +360,13 @@ public sealed class InstallerService
     /// <summary>Removes the app. The app's own data and settings are left alone.</summary>
     public async Task UninstallAsync(CatalogEntry entry, InstallRecord record, Action<string> stage, CancellationToken ct)
     {
+        if (record.IsDetected)
+        {
+            // Integra didn't install this copy, so Windows' own list is the place to remove it.
+            Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });
+            return;
+        }
+
         await EnsureStoppedAsync(entry, record, stage, ct).ConfigureAwait(false);
 
         switch (record.Kind)

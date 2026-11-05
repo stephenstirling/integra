@@ -71,6 +71,9 @@
                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind PathText, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </Grid>
 
+                    <TextBlock Text="{x:Bind DetectedNote, Mode=OneWay}" Visibility="{x:Bind IsDetected, Mode=OneWay}"
+                               TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
                     <StackPanel Spacing="6" Visibility="{x:Bind ProgressVisible, Mode=OneWay}">
                         <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" />
                         <ProgressBar IsIndeterminate="{x:Bind ProgressIndeterminate, Mode=OneWay}" Value="{x:Bind ProgressPercent, Mode=OneWay}" Maximum="100" />

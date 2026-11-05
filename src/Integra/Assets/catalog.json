@@ -6,7 +6,10 @@
     "owner": "stephenstirling",
     "repo": "ocula",
     "order": 1,
-    "icon": "ms-appx:///Assets/Apps/ocula.png"
+    "icon": "ms-appx:///Assets/Apps/ocula.png",
+    "detect": {
+      "packageName": "StephenStirling.Ocula"
+    }
   },
   {
     "id": "capta",
@@ -15,7 +18,10 @@
     "owner": "stephenstirling",
     "repo": "capta",
     "order": 2,
-    "icon": "ms-appx:///Assets/Apps/capta.png"
+    "icon": "ms-appx:///Assets/Apps/capta.png",
+    "detect": {
+      "packageName": "StephenStirling.Capta"
+    }
   },
   {
     "id": "porta",
@@ -56,6 +62,9 @@
     "publisher": "Storytold",
     "license": "MIT or Apache-2.0",
     "tagPrefix": "artcraft-v",
-    "preferExtension": ".exe"
+    "preferExtension": ".exe",
+    "detect": {
+      "displayName": "ArtCraft"
+    }
   }
 ]
