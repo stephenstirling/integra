@@ -37,7 +37,7 @@ don't need to, and nothing in Integra asks you to.
 - **Signature.** Right-click `Integra.exe` (or the installer) > Properties > Digital Signatures > Details > View Certificate >
   Details > Thumbprint. The certificate is named **Integra** (Stephen Stirling) and its thumbprint is:
 
-  `TO-BE-FILLED-AFTER-THE-CERTIFICATE-IS-MADE`
+  `2CB5396B04F94B7A17477E1E1525E81C8132AAAE`
 
   Windows will say the certificate isn't trusted. That's expected. The public certificate (**Integra-signing.cer**) is on
   each release, only so you can compare it.
