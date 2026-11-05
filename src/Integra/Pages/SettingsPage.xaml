@@ -40,9 +40,21 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Text="Private repositories" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"
+                           Text="To install and update an app whose GitHub repository is private (such as Ocula), paste a GitHub fine-grained access token. Create it at github.com/settings/personal-access-tokens with access to only that repository and the single permission Contents: Read-only. The token is stored encrypted for your Windows account and is sent only to api.github.com, only for Stephen Stirling's apps, never for third-party apps." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PasswordBox x:Name="TokenBox" Width="360" PlaceholderText="GitHub access token" AutomationProperties.Name="GitHub access token" />
+                    <Button Content="Save" Click="SaveToken_Click" />
+                    <Button x:Name="RemoveTokenButton" Content="Remove" Click="RemoveToken_Click" />
+                </StackPanel>
+                <TextBlock x:Name="TokenStatus" Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Text="Privacy" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock TextWrapping="Wrap"
-                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub (and, for VLC, VideoLAN's download server) only to look for new releases of the apps listed here (including third-party apps, if shown) and to download the ones you choose to install or update. Nothing about you or your PC is sent, apart from the app name in the request header. Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
+                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub (and, for VLC, VideoLAN's download server) only to look for new releases of the apps listed here (including third-party apps, if shown) and to download the ones you choose to install or update. Nothing about you or your PC is sent, apart from the app name in the request header and, if you saved one, your GitHub access token (to api.github.com only). Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
             </StackPanel>
 
             <StackPanel Spacing="4">

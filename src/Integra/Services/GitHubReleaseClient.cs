@@ -47,9 +47,16 @@ public static class GitHubReleaseClient
 
         var repoUrl = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}/releases";
         var url = entry.TagPrefix.Length == 0 ? repoUrl + "/latest" : repoUrl + "?per_page=30";
+        var token = GitHubAccess.TokenFor(entry);
         try
         {
-            using var response = await Http.GetAsync(url, timeout.Token).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (token is not null && GitHubAccess.MayAttachTo(request.RequestUri!))
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null)
+                throw new UserFacingException("GitHub didn't accept the saved access token. Save a new one in Settings.");
 
             if (response.StatusCode == HttpStatusCode.NotFound) return null; // no release yet, or a private repo
 
@@ -61,7 +68,7 @@ public static class GitHubReleaseClient
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
-            return entry.TagPrefix.Length == 0 ? Parse(doc.RootElement) : NewestWithPrefix(doc.RootElement, entry.TagPrefix);
+            return entry.TagPrefix.Length == 0 ? Parse(doc.RootElement, "", token is not null) : NewestWithPrefix(doc.RootElement, entry.TagPrefix);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -89,7 +96,7 @@ public static class GitHubReleaseClient
         return null;
     }
 
-    internal static ReleaseInfo Parse(JsonElement root, string tagPrefix = "")
+    internal static ReleaseInfo Parse(JsonElement root, string tagPrefix = "", bool viaApi = false)
     {
         string Str(JsonElement e, string name) =>
             e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";
@@ -111,6 +118,8 @@ public static class GitHubReleaseClient
                     Url = Str(a, "browser_download_url"),
                     Size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var n) ? n : 0,
                     Sha256 = sha,
+                    ApiUrl = Str(a, "url"),
+                    ViaApi = viaApi,
                 });
             }
         }
@@ -124,6 +133,32 @@ public static class GitHubReleaseClient
             Body = Str(root, "body"),
             Assets = assets,
         };
+    }
+
+    /// <summary>
+    /// Opens a release file. A file read with the access token goes through GitHub's API: the token is sent to
+    /// api.github.com only, and the redirect GitHub answers with (a short-lived signed address) is followed without it.
+    /// </summary>
+    private static async Task<HttpResponseMessage> OpenAssetAsync(ReleaseAsset asset, Uri uri, CancellationToken ct)
+    {
+        var token = asset.ViaApi && Uri.TryCreate(asset.ApiUrl, UriKind.Absolute, out var api) && GitHubAccess.MayAttachTo(api) ? GitHubAccess.TokenForApi() : null;
+        if (token is null)
+            return await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+
+        using var noRedirect = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+        noRedirect.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
+        using var first = new HttpRequestMessage(HttpMethod.Get, asset.ApiUrl);
+        first.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        first.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+        var reply = await noRedirect.SendAsync(first, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (reply.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found or HttpStatusCode.TemporaryRedirect or HttpStatusCode.SeeOther && reply.Headers.Location is { } next)
+        {
+            reply.Dispose();
+            if (!next.IsAbsoluteUri || !IsAllowedHost(next))
+                throw new UserFacingException("GitHub redirected the download somewhere Integra doesn't trust, so it stopped.");
+            return await Http.GetAsync(next, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        }
+        return reply;
     }
 
     private static bool IsAllowedHost(Uri uri) =>
@@ -146,7 +181,7 @@ public static class GitHubReleaseClient
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
-            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            using var response = await OpenAssetAsync(asset, uri, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var finalUri = response.RequestMessage?.RequestUri;
             // Mirror hosts are acceptable only for files whose checksum came from the official server and is checked below.
@@ -193,7 +228,7 @@ public static class GitHubReleaseClient
 
         try
         {
-            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            using var response = await OpenAssetAsync(asset, uri, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var finalUri = response.RequestMessage?.RequestUri;

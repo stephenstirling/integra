@@ -46,3 +46,11 @@ VLC's Windows player has no GitHub releases (github.com/videolan/vlc is a code m
 and the SHA-256 published beside it. The file may be served from a mirror, so Integra refuses to download it unless that
 checksum is present and matches. The first request must go to a VideoLAN host; mirrors are reached only by redirect.
 VLC is installed with its own setup program (Windows asks for permission), so Integra can't update it silently.
+
+## Private repositories
+
+Suite apps whose GitHub repository is private (Ocula, for example) can be installed and updated once an access token
+is saved in Settings. Use a fine-grained token limited to the repositories you need with Contents: Read-only.
+It is stored encrypted for the current Windows account (DPAPI), sent only to api.github.com, and never used for
+third-party or VideoLAN downloads. Files are fetched through GitHub's API; the signed address GitHub redirects to is
+followed without the token.

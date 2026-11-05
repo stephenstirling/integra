@@ -22,8 +22,35 @@ public sealed partial class SettingsPage : Page
         AutoSwitch.IsOn = s.AutoUpdate;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
         ThirdPartySwitch.IsOn = s.ShowThirdParty;
+        ShowTokenState();
         VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © Stephen Stirling";
         _loading = false;
+    }
+
+    private void ShowTokenState()
+    {
+        var has = GitHubAccess.HasToken;
+        RemoveTokenButton.IsEnabled = has;
+        TokenStatus.Text = has ? "A token is saved. Private repositories you gave it access to can be checked and downloaded." : "No token saved.";
+    }
+
+    private async void SaveToken_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            GitHubAccess.Save(TokenBox.Password);
+            TokenBox.Password = "";
+            ShowTokenState();
+            await App.Suite.CheckNowAsync();
+        }
+        catch (UserFacingException ex) { TokenStatus.Text = ex.Message; }
+    }
+
+    private async void RemoveToken_Click(object sender, RoutedEventArgs e)
+    {
+        GitHubAccess.Remove();
+        ShowTokenState();
+        await App.Suite.CheckNowAsync();
     }
 
     private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

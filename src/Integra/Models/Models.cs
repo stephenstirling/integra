@@ -100,6 +100,10 @@ public sealed class ReleaseAsset
     public string? Sha256 { get; init; }
     /// <summary>True when the file may be served from a mirror host after redirects, because its checksum (required) was read from the official server.</summary>
     public bool MirrorsAllowed { get; init; }
+    /// <summary>GitHub's API address for the file. Private repositories can only be downloaded through it, with the person's access token.</summary>
+    public string ApiUrl { get; init; } = "";
+    /// <summary>True when the release was read with an access token, so the file must be fetched through <see cref="ApiUrl"/>.</summary>
+    public bool ViaApi { get; init; }
 }
 
 public sealed class ReleaseInfo
