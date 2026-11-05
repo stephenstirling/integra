@@ -40,8 +40,8 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Id => Entry.Id;
     public string Name => Entry.Name;
     public string Description => Entry.Description;
-    public BitmapImage? Icon { get; }
-    public BitmapImage? ListIcon { get; }
+    public BitmapImage? Icon { get; private set; }
+    public BitmapImage? ListIcon { get; private set; }
     public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly ? "Project website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
@@ -77,7 +77,29 @@ public sealed class AppItem : INotifyPropertyChanged
 
     // ----- state set by SuiteManager -----
 
-    public InstallRecord? Record { get => _record; set { _record = value; Changed(); } }
+    public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowInstalledAppIconAsync(); } }
+
+    /// <summary>
+    /// Once a third-party app is on this PC, shows the icon of its own program file: the app's real logo, read from the
+    /// installed copy rather than shipped with Integra. A logo the person put in the Icons folder still wins.
+    /// </summary>
+    private async Task ShowInstalledAppIconAsync()
+    {
+        if (!Entry.IsThirdParty || _record?.Path is not { Length: > 0 } path || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return;
+        if (File.Exists(Path.Combine(AppPaths.Icons, Entry.Id + ".png"))) return;
+        try
+        {
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 256, Windows.Storage.FileProperties.ThumbnailOptions.UseCurrentScale);
+            if (thumb is null || thumb.Size == 0) return;
+            var bitmap = new BitmapImage();
+            await bitmap.SetSourceAsync(thumb);
+            Icon = bitmap;
+            ListIcon = bitmap;
+            Changed();
+        }
+        catch { /* keep the bundled tile or the neutral icon */ }
+    }
     public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
     public CheckState Check { get => _check; set { _check = value; Changed(); } }
     public string? ActionError { get => _actionError; set { _actionError = value; Changed(); } }

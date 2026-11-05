@@ -34,3 +34,10 @@ publish, delete everything in `Assets/Apps/brand/` except the README (Integra th
 | Discord, Battle.net, NVIDIA | Not verified |
 
 Nothing here is legal advice.
+
+## Real logos from installed apps
+
+Once a third-party app is installed or found on the PC, Integra shows the icon of its own program file (read from the
+installed copy through Windows) in place of the bundled tile. Order of preference: a file in
+`%LOCALAPPDATA%\Integra\Icons`, the installed app's own icon, the bundled tile, the neutral icon. Apps whose
+registration doesn't point at an `.exe` (Discord's points at an icon file) keep the tile.
