@@ -63,3 +63,16 @@ against the community manifest. GitHub or VideoLAN is only the fallback. Entries
 `Valve.Steam`) have no other source. Closed-source apps are allowed as third-party apps; the licence line says so.
 `"selfUpdates": true` (Steam) means the app updates itself, so Integra never offers an update for it.
 Winget's output is read in English; if it can't be parsed Integra falls back instead of guessing.
+
+## Install several, silent installs, Epic, Discord and Vencord
+
+"Install several…" on the Apps page lists what is missing or outdated; the selected apps install one after another.
+Silent where possible: winget, packages (.msix), zips, tools, `.msi` (`/qn`) and setup programs whose catalog entry has
+`silentArgs` (ArtCraft: NSIS `/S`). Anything else shows its own setup window, and the dialog says which. Windows may
+still ask for permission for apps that need administrator rights.
+
+Epic Games Launcher (`EpicGames.EpicGamesLauncher`) and Discord (`Discord.Discord`) are winget-only apps that update
+themselves. Vencord is a `tool` entry: Integra downloads `VencordInstallerCli.exe` from the Vencord/Installer release,
+keeps it in `%LOCALAPPDATA%\Integra\Tools\vencord`, runs `-install -branch auto`, and offers Repair
+(`-repair -branch auto`) and Uninstall (`-uninstall -branch auto`). It refuses to run when Discord isn't installed.
+Modifying the Discord app is against Discord's Terms of Service, which the app's notice says before installing.

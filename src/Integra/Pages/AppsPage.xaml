@@ -96,13 +96,18 @@
     </Page.Resources>
 
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="440" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <ListView x:Name="AppList"
-                  Grid.Column="0"
-                  ItemsSource="{x:Bind Suite.Apps}"
-                  ItemTemplate="{StaticResource AppRowTemplate}"
-                  SelectionMode="Single"
-                  Padding="12,8,12,12"
-                  AutomationProperties.Name="Apps" />
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <Button Grid.Row="0" Content="Install several…" Margin="16,12,16,0" Click="InstallSeveral_Click"
+                    AutomationProperties.Name="Install several apps at once" />
+            <ListView x:Name="AppList"
+                      Grid.Row="1"
+                      ItemsSource="{x:Bind Suite.Apps}"
+                      ItemTemplate="{StaticResource AppRowTemplate}"
+                      SelectionMode="Single"
+                      Padding="12,8,12,12"
+                      AutomationProperties.Name="Apps" />
+        </Grid>
 
         <Border Grid.Column="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
             <ContentControl x:Name="Detail"

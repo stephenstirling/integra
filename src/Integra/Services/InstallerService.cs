@@ -53,7 +53,7 @@ public sealed class InstallerService
 
     public async Task<InstallRecord> InstallAsync(
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
-        IProgress<double> download, Action<string> stage, CancellationToken ct)
+        IProgress<double> download, Action<string> stage, CancellationToken ct, bool silent = false)
     {
         // A release with an integra-app.json says exactly which file to take and how to check it. Older releases
         // (no such file) are installed the old way, with only GitHub's own checksum to go on.
@@ -71,7 +71,8 @@ public sealed class InstallerService
         }
         else
         {
-            asset = PickAsset(release, entry.PreferExtension)
+            asset = (entry.Tool is { PreferAsset.Length: > 0 } tool ? release.Assets.FirstOrDefault(a => a.Name.Equals(tool.PreferAsset, StringComparison.OrdinalIgnoreCase)) : null)
+                ?? PickAsset(release, entry.PreferExtension)
                 ?? throw new UserFacingException(
                     $"{entry.Name} {release.Tag} has no file Integra can install. Its GitHub release needs an .msix, .msixbundle, .zip, .msi or .exe for 64-bit Windows.");
         }
@@ -93,7 +94,8 @@ public sealed class InstallerService
             {
                 ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
                 ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
-                _ => await RunSetupAsync(entry, release, file, fileName, ext, stage, ct).ConfigureAwait(false),
+                ".exe" when entry.Tool is not null => await InstallToolAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, file, fileName, ext, silent, stage, ct).ConfigureAwait(false),
             };
         }
         finally
@@ -323,12 +325,15 @@ public sealed class InstallerService
     // ----- setup exe / msi -----
 
     private static async Task<InstallRecord> RunSetupAsync(
-        CatalogEntry entry, ReleaseInfo release, string file, string fileName, string ext, Action<string> stage, CancellationToken ct)
+        CatalogEntry entry, ReleaseInfo release, string file, string fileName, string ext, bool silent, Action<string> stage, CancellationToken ct)
     {
-        stage("Waiting for setup…");
+        stage(silent ? "Installing…" : "Waiting for setup…");
+        // Silent only where the catalog knows the switches (an .msi always has them); everything else shows its own setup window.
         var psi = ext == ".msi"
-            ? new ProcessStartInfo("msiexec.exe", $"/i \"{file}\"") { UseShellExecute = true }
-            : new ProcessStartInfo(file) { UseShellExecute = true };
+            ? new ProcessStartInfo("msiexec.exe", silent ? $"/i \"{file}\" /qn /norestart" : $"/i \"{file}\"") { UseShellExecute = true }
+            : silent && entry.SilentArgs.Length > 0
+                ? new ProcessStartInfo(file, entry.SilentArgs) { UseShellExecute = true }
+                : new ProcessStartInfo(file) { UseShellExecute = true };
 
         int code;
         try
@@ -353,6 +358,68 @@ public sealed class InstallerService
             AssetName = fileName,
             InstalledAt = DateTimeOffset.UtcNow,
         };
+    }
+
+    // ----- command-line tools (Vencord) -----
+
+    private static async Task<InstallRecord> InstallToolAsync(
+        CatalogEntry entry, ReleaseInfo release, string file, string fileName, Action<string> stage, CancellationToken ct)
+    {
+        var tool = entry.Tool!;
+        if (tool.RequiresProgram.Length > 0 && !IsProgramInstalled(tool.RequiresProgram))
+            throw new UserFacingException($"{entry.Name} changes {tool.RequiresProgram}, which isn't installed. Install {tool.RequiresProgram} first.");
+
+        // The tool stays in Integra's own folder so it can repair or undo its change later.
+        var dir = Path.Combine(AppPaths.Tools, entry.Id);
+        Directory.CreateDirectory(dir);
+        var exe = Path.Combine(dir, fileName);
+        File.Copy(file, exe, overwrite: true);
+
+        stage($"Applying {entry.Name}…");
+        await RunToolAsync(exe, tool.InstallArgs, entry.Name, ct).ConfigureAwait(false);
+
+        return new InstallRecord
+        {
+            Id = entry.Id,
+            Kind = InstallKind.Tool,
+            Version = release.Version,
+            Path = exe,
+            RepairArgs = tool.RepairArgs,
+            UninstallArgs = tool.UninstallArgs,
+            AssetName = fileName,
+            InstalledAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    /// <summary>Runs the saved tool again with its repair switches.</summary>
+    public static async Task RepairToolAsync(CatalogEntry entry, InstallRecord record, CancellationToken ct)
+    {
+        if (record.Path is not { Length: > 0 } exe || !File.Exists(exe) || string.IsNullOrEmpty(record.RepairArgs))
+            throw new UserFacingException($"Integra can't repair {entry.Name}: its tool is missing. Install it again.");
+        await RunToolAsync(exe, record.RepairArgs, entry.Name, ct).ConfigureAwait(false);
+    }
+
+    private static async Task RunToolAsync(string exe, string args, string name, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(exe, args)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var proc = Process.Start(psi) ?? throw new UserFacingException($"Windows didn't start {name}'s tool.");
+        var output = proc.StandardOutput.ReadToEndAsync(ct);
+        var error = proc.StandardError.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        if (proc.ExitCode != 0)
+            throw new UserFacingException($"{name}'s tool didn't finish (code {proc.ExitCode}). {FirstLine(await error.ConfigureAwait(false) + await output.ConfigureAwait(false))}".Trim());
+    }
+
+    private static bool IsProgramInstalled(string displayName)
+    {
+        var rule = new DetectRule { DisplayName = displayName };
+        return InstalledAppDetector.MatchProgram(rule, InstalledAppDetector.ReadRegistry()) is not null;
     }
 
     // ---------- open / uninstall ----------
@@ -418,6 +485,15 @@ public sealed class InstallerService
             {
                 stage("Removing…");
                 var dir = Path.Combine(AppPaths.Apps, entry.Id);
+                await Task.Run(() => { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }, ct).ConfigureAwait(false);
+                break;
+            }
+            case InstallKind.Tool:
+            {
+                stage("Undoing…");
+                if (record.Path is { Length: > 0 } exe && File.Exists(exe) && !string.IsNullOrEmpty(record.UninstallArgs))
+                    await RunToolAsync(exe, record.UninstallArgs, entry.Name, ct).ConfigureAwait(false);
+                var dir = Path.Combine(AppPaths.Tools, entry.Id);
                 await Task.Run(() => { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }, ct).ConfigureAwait(false);
                 break;
             }

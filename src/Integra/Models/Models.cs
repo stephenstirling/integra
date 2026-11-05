@@ -37,6 +37,12 @@ public sealed class CatalogEntry
     /// <summary>Project page shown instead of the GitHub repository when the app isn't distributed through GitHub.</summary>
     public string Homepage { get; init; } = "";
 
+    /// <summary>Command-line switches that make this app's setup program (.exe) install without windows (NSIS "/S", Inno "/VERYSILENT"). Empty means its setup is interactive.</summary>
+    public string SilentArgs { get; init; } = "";
+    /// <summary>Set for apps that are a command-line tool rather than an installed program.</summary>
+    public ToolSpec? Tool { get; init; }
+    /// <summary>A caution shown with the third-party notice before the first install (for example that an app breaks another service's rules).</summary>
+    public string Warning { get; init; } = "";
     /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>
     public bool SelfUpdates { get; init; }
 
@@ -47,6 +53,18 @@ public sealed class CatalogEntry
     [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";
     [JsonIgnore] public string RepoUrl => Homepage.Length > 0 ? Homepage : $"https://github.com/{Owner}/{Repo}";
+}
+
+/// <summary>An app that is a small command-line tool run on demand (Vencord's installer), not a program that is installed and opened.</summary>
+public sealed class ToolSpec
+{
+    /// <summary>Exact name of the release file to download (a release may offer a GUI and a command-line version).</summary>
+    public string PreferAsset { get; init; } = "";
+    public string InstallArgs { get; init; } = "";
+    public string RepairArgs { get; init; } = "";
+    public string UninstallArgs { get; init; } = "";
+    /// <summary>Name in Windows' installed-programs list of the program this tool modifies. Installing is refused while it is missing.</summary>
+    public string RequiresProgram { get; init; } = "";
 }
 
 /// <summary>Catalog hints for finding an app that was installed by its own setup or the Store.</summary>
@@ -70,6 +88,8 @@ public enum InstallKind
     Portable,
     /// <summary>A setup .exe/.msi run by the user; Integra only remembers the version.</summary>
     Installer,
+    /// <summary>A command-line tool kept in Integra's own folder and run to patch or repair another program.</summary>
+    Tool,
 }
 
 /// <summary>What Integra installed, kept in %LOCALAPPDATA%\Integra\installed.json.</summary>
@@ -91,6 +111,10 @@ public sealed class InstallRecord
     /// <summary>Portable apps released with an integra-app.json: the certificate thumbprint the exe was verified against.</summary>
     /// <summary>Set when winget installed this app, so Uninstall goes through winget too.</summary>
     public string? WingetId { get; set; }
+    /// <summary>Tool apps: the switches that repair the patch (for example after the target program updated).</summary>
+    public string? RepairArgs { get; set; }
+    /// <summary>Tool apps: the switches that undo the patch.</summary>
+    public string? UninstallArgs { get; set; }
     public string? SignerThumbprint { get; set; }
     public DateTimeOffset InstalledAt { get; set; }
 

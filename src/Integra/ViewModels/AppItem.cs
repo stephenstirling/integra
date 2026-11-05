@@ -53,7 +53,8 @@ public sealed class AppItem : INotifyPropertyChanged
     public string ThirdPartyNotice =>
         $"{Name} is made by {PublisherText}, not by Stephen Stirling. " + HowItIsInstalled +
         " Integra doesn't review, support or vouch for the app." +
-        (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "");
+        (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "") +
+        (Entry.Warning.Length > 0 ? " " + Entry.Warning : "");
 
     private string HowItIsInstalled
     {
@@ -100,6 +101,11 @@ public sealed class AppItem : INotifyPropertyChanged
         _record is not null && _latest is not null && !Entry.SelfUpdates
         && !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
         && VersionUtil.IsNewer(_latest.Version, _record.Version);
+
+    /// <summary>True when installing this app shows no setup window: winget, packages, zips, tools, and setup programs with known silent switches.</summary>
+    public bool InstallsSilently =>
+        Entry.HasWinget || Entry.Tool is not null || Entry.IsWingetOnly || Entry.SilentArgs.Length > 0 ||
+        (_latest?.Assets.Any(a => !(a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))) ?? false);
 
     public bool IsDetected => _record?.IsDetected == true;
     public string DetectedNote => IsDetected
@@ -165,8 +171,8 @@ public sealed class AppItem : INotifyPropertyChanged
     public bool CanPrimary => !_busy && (UpdateAvailable || (_record is null && _check != CheckState.NoRelease));
 
     /// <summary>The single button on a list row: Install, Update, or Open.</summary>
-    public string ListActionText => _record is null ? "Install" : UpdateAvailable ? "Update" : "Open";
-    public bool ListActionEnabled => !_busy && (_record is null ? _check != CheckState.NoRelease : UpdateAvailable || CanOpen);
+    public string ListActionText => _record is null ? "Install" : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
+    public bool ListActionEnabled => !_busy && (_record is null ? _check != CheckState.NoRelease : UpdateAvailable || CanOpen || _record.Kind == InstallKind.Tool);
 
     public string UpdateSummary => _record is null || _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
 

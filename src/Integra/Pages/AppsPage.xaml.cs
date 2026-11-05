@@ -64,6 +64,58 @@ public sealed partial class AppsPage : Page
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
+    /// <summary>Pick several apps and install them one after another with no setup windows where the app allows it.</summary>
+    private async void InstallSeveral_Click(object sender, RoutedEventArgs e)
+    {
+        var candidates = Suite.Apps.Where(a => !a.IsBusy && (a.Record is null ? a.Check != CheckState.NoRelease : a.UpdateAvailable)).ToList();
+        if (candidates.Count == 0)
+        {
+            await new ContentDialog { XamlRoot = XamlRoot, Title = "Nothing to install", Content = "Every app is installed and up to date, or has no release yet.", CloseButtonText = "OK" }.ShowAsync();
+            return;
+        }
+
+        var boxes = new List<(AppItem Item, CheckBox Box)>();
+        var panel = new StackPanel { Spacing = 4 };
+        var all = new CheckBox { Content = "Select all", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        panel.Children.Add(all);
+        foreach (var item in candidates)
+        {
+            var label = item.Name
+                + (item.Record is not null ? " (update)" : "")
+                + (item.IsThirdParty ? " · third party" : "")
+                + (item.InstallsSilently ? "" : " · opens its own setup window");
+            var box = new CheckBox { Content = label };
+            boxes.Add((item, box));
+            panel.Children.Add(box);
+        }
+        var syncing = false;
+        all.Click += (_, _) => { syncing = true; foreach (var b in boxes) b.Box.IsChecked = all.IsChecked; syncing = false; };
+        foreach (var b in boxes) b.Box.Click += (_, _) => { if (!syncing) all.IsChecked = boxes.All(x => x.Box.IsChecked == true) ? true : boxes.Any(x => x.Box.IsChecked == true) ? null : false; };
+
+        var note = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+            Text = "Apps install one after another without setup windows where the app allows it. Windows may still ask permission for some. "
+                 + "Third-party apps are made by other people, not by Stephen Stirling; Integra installs them from winget or the maker's own release and doesn't vouch for them. Only select software you trust.",
+        };
+        panel.Children.Add(note);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Install several apps",
+            Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
+            PrimaryButtonText = "Install selected",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        var chosen = boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Item).ToList();
+        if (chosen.Count > 0) await Suite.InstallManyAsync(chosen);
+    }
+
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is { } item) Suite.Open(item);

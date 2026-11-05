@@ -113,3 +113,56 @@ public class WingetTests : IDisposable
         Assert.True(Winget.IsValidId(e.WingetId));
     }
 }
+
+public class ToolAndSilentTests
+{
+    private static List<CatalogEntry> Catalog()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Integra", "Assets", "catalog.json");
+        return System.Text.Json.JsonSerializer.Deserialize<List<CatalogEntry>>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    }
+
+    [Fact]
+    public void Vencord_is_a_third_party_tool_that_needs_discord()
+    {
+        var v = Catalog().Single(e => e.Id == "vencord");
+
+        Assert.True(v.IsThirdParty);
+        Assert.Equal("VencordInstallerCli.exe", v.Tool!.PreferAsset);
+        Assert.Equal("-install -branch auto", v.Tool.InstallArgs);
+        Assert.Equal("Discord", v.Tool.RequiresProgram);
+        Assert.Contains("Terms of Service", v.Warning);
+    }
+
+    [Theory]
+    [InlineData("epic", "EpicGames.EpicGamesLauncher")]
+    [InlineData("discord", "Discord.Discord")]
+    public void Epic_and_discord_are_self_updating_winget_apps(string id, string wingetId)
+    {
+        var e = Catalog().Single(x => x.Id == id);
+
+        Assert.True(e.IsWingetOnly && e.SelfUpdates && e.IsThirdParty);
+        Assert.Equal(wingetId, e.WingetId);
+    }
+
+    [Fact]
+    public void Artcraft_has_silent_switches() => Assert.Equal("/S", Catalog().Single(e => e.Id == "artcraft").SilentArgs);
+
+    [Fact]
+    public void A_tool_release_file_is_chosen_by_exact_name()
+    {
+        var release = new ReleaseInfo
+        {
+            Tag = "v1.0", Version = "1.0",
+            Assets = new[]
+            {
+                new ReleaseAsset { Name = "VencordInstaller.exe", Url = "https://github.com/a/b/x1" },
+                new ReleaseAsset { Name = "VencordInstallerCli.exe", Url = "https://github.com/a/b/x2" },
+            },
+        };
+        var tool = Catalog().Single(e => e.Id == "vencord").Tool!;
+
+        Assert.Equal("VencordInstallerCli.exe", release.Assets.First(a => a.Name == tool.PreferAsset).Name);
+    }
+}

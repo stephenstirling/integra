@@ -65,7 +65,8 @@
     "preferExtension": ".exe",
     "detect": {
       "displayName": "ArtCraft"
-    }
+    },
+    "silentArgs": "/S"
   },
   {
     "id": "vlc",
@@ -126,5 +127,67 @@
       "displayName": "Google Chrome",
       "publisher": "Google"
     }
+  },
+  {
+    "id": "epic",
+    "name": "Epic Games Launcher",
+    "description": "Game store and library",
+    "owner": "",
+    "repo": "",
+    "order": 105,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Epic Games",
+    "license": "Proprietary (Epic Games)",
+    "provider": "winget",
+    "wingetId": "EpicGames.EpicGamesLauncher",
+    "homepage": "https://store.epicgames.com/download",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "Epic Games Launcher",
+      "publisher": "Epic Games"
+    }
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "description": "Chat, voice and communities",
+    "owner": "",
+    "repo": "",
+    "order": 106,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Discord",
+    "license": "Proprietary (Discord)",
+    "provider": "winget",
+    "wingetId": "Discord.Discord",
+    "homepage": "https://discord.com/download",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "Discord",
+      "publisher": "Discord"
+    }
+  },
+  {
+    "id": "vencord",
+    "name": "Vencord",
+    "description": "Plugins and themes for Discord (modifies the Discord app)",
+    "owner": "Vencord",
+    "repo": "Installer",
+    "order": 107,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Vendicated and contributors",
+    "license": "GPL-3.0",
+    "homepage": "https://vencord.dev/download/",
+    "selfUpdates": true,
+    "tool": {
+      "preferAsset": "VencordInstallerCli.exe",
+      "installArgs": "-install -branch auto",
+      "repairArgs": "-repair -branch auto",
+      "uninstallArgs": "-uninstall -branch auto",
+      "requiresProgram": "Discord"
+    },
+    "warning": "Warning: modifying the Discord app is against Discord's Terms of Service and could put your account at risk. Discord's own updates remove the change, so use Repair afterwards. The tool is unsigned, so Windows may warn about it."
   }
 ]

@@ -233,6 +233,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>The button on a list row: Install, Update or Open.</summary>
     public Task PerformListActionAsync(AppItem item)
     {
+        if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable)
+            return RepairAsync(item);
         if (item.Record is not null && !item.UpdateAvailable)
         {
             Open(item);
@@ -241,7 +243,25 @@ public sealed class SuiteManager : INotifyPropertyChanged
         return InstallOrUpdateAsync(item);
     }
 
-    public async Task InstallOrUpdateAsync(AppItem item)
+    /// <summary>Installs or updates the chosen apps one after another, with no setup windows where the app allows it.</summary>
+    public async Task InstallManyAsync(IEnumerable<AppItem> items)
+    {
+        foreach (var item in items.ToList())
+            await InstallOrUpdateAsync(item, silent: true);
+    }
+
+    public async Task RepairAsync(AppItem item)
+    {
+        if (item.IsBusy || item.Record is null) return;
+        item.BeginWork("Repairing…");
+        RebuildUpdatable();
+        await _gate.WaitAsync();
+        try { await InstallerService.RepairToolAsync(item.Entry, item.Record, CancellationToken.None); }
+        catch (Exception ex) { item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message; }
+        finally { item.EndWork(); _gate.Release(); RebuildUpdatable(); }
+    }
+
+    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false)
     {
         if (item.IsBusy) return;
         item.BeginWork("Waiting…");
@@ -261,7 +281,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             item.Check = CheckState.Ok;
 
             var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
-            var record = await _installer.InstallAsync(item.Entry, release, item.IsDetected ? null : item.Record, progress, StageFor(item), CancellationToken.None);
+            var record = await _installer.InstallAsync(item.Entry, release, item.IsDetected ? null : item.Record, progress, StageFor(item), CancellationToken.None, silent);
 
             _store.Set(record);
             item.Record = record;
