@@ -32,9 +32,17 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Text="Third-party apps" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="ThirdPartySwitch" Header="Show third-party apps"
+                              OnContent="On" OffContent="Off" Toggled="ThirdPartySwitch_Toggled" />
+                <TextBlock Text="Open-source apps made by other people, listed separately and clearly marked. Integra never updates them by itself, and asks before the first install. Turning this off hides them and stops Integra checking their repositories."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Text="Privacy" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock TextWrapping="Wrap"
-                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub only to look for new releases of the apps listed here and to download the ones you choose to install or update. Nothing about you or your PC is sent, apart from the app name in the request header. Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
+                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub only to look for new releases of the apps listed here (including third-party apps, if shown) and to download the ones you choose to install or update. Nothing about you or your PC is sent, apart from the app name in the request header. Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
             </StackPanel>
 
             <StackPanel Spacing="4">

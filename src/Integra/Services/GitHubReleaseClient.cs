@@ -45,7 +45,8 @@ public static class GitHubReleaseClient
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
-        var url = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}/releases/latest";
+        var repoUrl = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}/releases";
+        var url = entry.TagPrefix.Length == 0 ? repoUrl + "/latest" : repoUrl + "?per_page=30";
         try
         {
             using var response = await Http.GetAsync(url, timeout.Token).ConfigureAwait(false);
@@ -60,7 +61,7 @@ public static class GitHubReleaseClient
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
-            return Parse(doc.RootElement);
+            return entry.TagPrefix.Length == 0 ? Parse(doc.RootElement) : NewestWithPrefix(doc.RootElement, entry.TagPrefix);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -72,7 +73,23 @@ public static class GitHubReleaseClient
         }
     }
 
-    internal static ReleaseInfo Parse(JsonElement root)
+    /// <summary>The newest published, non-draft, non-prerelease release whose tag starts with <paramref name="prefix"/>. GitHub lists newest first.</summary>
+    internal static ReleaseInfo? NewestWithPrefix(JsonElement releases, string prefix)
+    {
+        if (releases.ValueKind != JsonValueKind.Array) return null;
+        foreach (var r in releases.EnumerateArray())
+        {
+            var tag = r.TryGetProperty("tag_name", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? "" : "";
+            var draft = r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True;
+            var pre = r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True;
+            if (draft || pre || !tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!VersionUtil.TryParse(tag[prefix.Length..], out _)) continue;
+            return Parse(r, prefix);
+        }
+        return null;
+    }
+
+    internal static ReleaseInfo Parse(JsonElement root, string tagPrefix = "")
     {
         string Str(JsonElement e, string name) =>
             e.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() ?? "" : "";
@@ -102,7 +119,7 @@ public static class GitHubReleaseClient
         return new ReleaseInfo
         {
             Tag = tag,
-            Version = VersionUtil.Clean(tag),
+            Version = VersionUtil.Clean(tagPrefix.Length > 0 && tag.StartsWith(tagPrefix, StringComparison.OrdinalIgnoreCase) ? tag[tagPrefix.Length..] : tag),
             HtmlUrl = Str(root, "html_url"),
             Body = Str(root, "body"),
             Assets = assets,

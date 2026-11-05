@@ -43,5 +43,19 @@
     "repo": "arca",
     "order": 5,
     "icon": "ms-appx:///Assets/Apps/arca.png"
+  },
+  {
+    "id": "artcraft",
+    "name": "ArtCraft",
+    "description": "Crafting engine for artists, designers and filmmakers",
+    "owner": "storytold",
+    "repo": "artcraft",
+    "order": 101,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Storytold",
+    "license": "MIT or Apache-2.0",
+    "tagPrefix": "artcraft-v",
+    "preferExtension": ".exe"
   }
 ]

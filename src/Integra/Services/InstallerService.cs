@@ -12,13 +12,15 @@ public sealed class InstallerService
 {
     // ---------- choosing the file ----------
 
-    public static ReleaseAsset? PickAsset(ReleaseInfo release)
+    public static ReleaseAsset? PickAsset(ReleaseInfo release, string preferExtension = "")
     {
         ReleaseAsset? best = null;
         var bestScore = 0;
         foreach (var a in release.Assets)
         {
             var s = Score(a.Name);
+            // A preference only chooses between installable files; it never makes an unusable one usable.
+            if (s > 0 && preferExtension.Length > 0 && a.Name.EndsWith(preferExtension, StringComparison.OrdinalIgnoreCase)) s += 20;
             if (s > bestScore) { best = a; bestScore = s; }
         }
         return best;
@@ -67,7 +69,7 @@ public sealed class InstallerService
         }
         else
         {
-            asset = PickAsset(release)
+            asset = PickAsset(release, entry.PreferExtension)
                 ?? throw new UserFacingException(
                     $"{entry.Name} {release.Tag} has no file Integra can install. Its GitHub release needs an .msix, .msixbundle, .zip, .msi or .exe for 64-bit Windows.");
         }

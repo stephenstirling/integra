@@ -42,6 +42,21 @@ public sealed class AppItem : INotifyPropertyChanged
     public BitmapImage? Icon { get; }
     public BitmapImage? ListIcon { get; }
     public Uri RepoUri => new(Entry.RepoUrl);
+
+    // ----- third-party labelling -----
+
+    public bool IsThirdParty => Entry.IsThirdParty;
+    public string PublisherText => Entry.Publisher.Length > 0 ? Entry.Publisher : Entry.Owner;
+    /// <summary>Shown under the name of a third-party app everywhere it appears.</summary>
+    public string ThirdPartyLine => $"Third-party app by {PublisherText}";
+    public string ThirdPartyNotice =>
+        $"{Name} is made by {PublisherText}, not by Stephen Stirling. Integra downloads it from the GitHub releases of {Entry.RepoSlug} " +
+        "and checks the file's checksum when GitHub publishes one, but it doesn't review, support or vouch for the app." +
+        (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "");
+
+    /// <summary>Set by SuiteManager on the first app of each group in the list; empty on the others.</summary>
+    public string SectionTitle { get; set; } = "";
+    public bool HasSectionTitle => SectionTitle.Length > 0;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
 
     // ----- state set by SuiteManager -----

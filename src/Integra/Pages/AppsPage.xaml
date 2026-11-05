@@ -9,6 +9,9 @@
     <Page.Resources>
         <!-- One row of the app list: icon, name + one-line description, status chip, action button. -->
         <DataTemplate x:Key="AppRowTemplate" x:DataType="vm:AppItem">
+            <StackPanel>
+            <TextBlock Text="{x:Bind SectionTitle}" Visibility="{x:Bind HasSectionTitle}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="4,10,0,2" />
             <Grid ColumnSpacing="12" Padding="4,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <Image Grid.Column="0" Source="{x:Bind ListIcon}" Width="40" Height="40" VerticalAlignment="Center" />
 
@@ -16,9 +19,15 @@
                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    <Border Background="{x:Bind ChipBrush, Mode=OneWay}" CornerRadius="9" Padding="8,1,8,2" HorizontalAlignment="Left" Margin="0,2,0,0">
-                        <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="12" />
-                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                        <Border Background="{x:Bind ChipBrush, Mode=OneWay}" CornerRadius="9" Padding="8,1,8,2">
+                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="12" />
+                        </Border>
+                        <Border BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="9" Padding="8,0,8,1"
+                                Visibility="{x:Bind IsThirdParty}">
+                            <TextBlock Text="Third party" FontSize="12" />
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="84"
@@ -26,6 +35,7 @@
                         IsEnabled="{x:Bind ListActionEnabled, Mode=OneWay}"
                         Click="ListAction_Click" />
             </Grid>
+            </StackPanel>
         </DataTemplate>
 
         <!-- The detail panel for the selected app. -->
@@ -42,6 +52,9 @@
                             </Border>
                         </StackPanel>
                     </StackPanel>
+
+                    <InfoBar Severity="Warning" IsOpen="{x:Bind IsThirdParty}" IsClosable="False"
+                             Title="Third-party app" Message="{x:Bind ThirdPartyNotice}" />
 
                     <Grid RowSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="Installed version" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

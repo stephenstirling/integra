@@ -36,6 +36,17 @@ Statuses: **Not installed**, **Installed**, **Update available**, **Working…**
 
 The list-row button is Install, Update, or Open depending on state. The detail panel has all three actions.
 
+## Third-party apps
+
+Open-source apps from other publishers live in the same catalog with `"source": "thirdParty"` (see [third-party-apps.md](third-party-apps.md)). The delimitation is deliberate and repeated at every point where one could be mistaken for a suite app:
+
+- Apps page: a separate group heading, a **Third party** badge on the row, a warning bar at the top of the details (publisher, licence, repository, "not reviewed or supported by Integra").
+- Install: a confirmation dialog the first time, with the download size.
+- Updates page: "Third-party app by <publisher>" under the name.
+- Never part of automatic updates, even when that setting is on.
+- Settings > Show third-party apps (default on) hides the group and stops checking those repositories.
+- Their icon is Integra's neutral placeholder, never the publisher's artwork.
+
 ## Updates page
 
 Only apps with a release newer than the installed version, each with an Update button. Header buttons: **Update all** and **Check now**, plus the last-checked time. A warning bar appears if GitHub couldn't be reached for some apps.

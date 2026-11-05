@@ -18,6 +18,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private readonly InstallStore _store = new();
     private readonly InstallerService _installer = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly List<AppItem> _allItems = new();
     private DispatcherQueue? _ui;
     private DispatcherQueueTimer? _timer;
     private bool _checking;
@@ -58,12 +59,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         _ui = ui;
 
-        foreach (var entry in LoadCatalog().OrderBy(e => e.Order))
-        {
-            var item = new AppItem(entry) { Record = _store.Get(entry.Id) };
-            Apps.Add(item);
-        }
-        RebuildUpdatable();
+        foreach (var entry in LoadCatalog().OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
+            _allItems.Add(new AppItem(entry) { Record = _store.Get(entry.Id) });
+        RefillApps();
+        _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } };
 
         await ValidateRecordsAsync();
 
@@ -75,6 +74,28 @@ public sealed class SuiteManager : INotifyPropertyChanged
         _timer.Interval = TimeSpan.FromMinutes(15);
         _timer.Tick += async (_, _) => { if (IsCheckDue() && !_checking) await CheckNowAsync(); };
         _timer.Start();
+    }
+
+    private bool _shownThirdParty = true;
+
+    private bool ThirdPartyVisibilityChanged() => _shownThirdParty != _settings.Current.ShowThirdParty;
+
+    /// <summary>Rebuilds the visible list: the suite's own apps first, then third-party apps (unless hidden), each group titled.</summary>
+    private void RefillApps()
+    {
+        _shownThirdParty = _settings.Current.ShowThirdParty;
+        var visible = _allItems.Where(a => !a.IsThirdParty || _shownThirdParty).ToList();
+        var seenSuite = false;
+        var seenThird = false;
+        foreach (var a in visible)
+        {
+            a.SectionTitle = "";
+            if (!a.IsThirdParty && !seenSuite) { a.SectionTitle = _shownThirdParty && visible.Any(v => v.IsThirdParty) ? "Stephen Stirling's apps" : ""; seenSuite = true; }
+            if (a.IsThirdParty && !seenThird) { a.SectionTitle = "Third-party apps (not made by Integra's author)"; seenThird = true; }
+        }
+        Apps.Clear();
+        foreach (var a in visible) Apps.Add(a);
+        RebuildUpdatable();
     }
 
     private bool IsCheckDue()
@@ -242,8 +263,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         foreach (var item in Updatable.ToList())
         {
-            // Setup-program apps need a person at the screen, so they are never updated silently.
-            if (automatic && item.Record?.Kind == InstallKind.Installer) continue;
+            // Setup-program apps need a person at the screen, and third-party apps are only ever updated by an explicit click.
+            if (automatic && (item.Record?.Kind == InstallKind.Installer || item.IsThirdParty)) continue;
             await InstallOrUpdateAsync(item);
         }
     }

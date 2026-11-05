@@ -53,6 +53,20 @@ Integra contacts GitHub only when it checks for new releases (every time it star
 
 Integra's own settings and its list of installed apps live in `%LOCALAPPDATA%\Integra`. Removing an app never touches that app's own data.
 
+## Third-party apps
+
+Integra can also install and update open-source apps made by other people. They are kept apart from the four suite apps:
+
+- listed under their own heading, **Third-party apps**, each with a **Third party** badge and "Third-party app by <publisher>" wherever it appears (list, details, Updates);
+- the details page names the publisher, the licence and the exact GitHub repository the files come from, and says Integra doesn't review or support the app;
+- the first install asks you to confirm, with the download size;
+- never updated automatically: an update happens only when you press it;
+- can be hidden entirely in **Settings > Show third-party apps**, which also stops Integra checking their repositories.
+
+They follow the same rules as the suite: GitHub Releases only, GitHub-host downloads only, checksum checked when GitHub publishes one, no account, no telemetry. Integra isn't affiliated with these projects and ships no code from them.
+
+Currently listed: **ArtCraft** by Storytold (MIT or Apache-2.0, `storytold/artcraft`). See [docs/third-party-apps.md](docs/third-party-apps.md) for how an app is added.
+
 ## What a release needs to contain
 
 Integra picks the best 64-bit file from an app's latest GitHub release, in this order:

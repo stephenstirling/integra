@@ -13,6 +13,21 @@ public sealed class CatalogEntry
     public int Order { get; init; }
     public string Icon { get; init; } = "";
 
+    /// <summary>"suite" (Stephen Stirling's own apps, the default) or "thirdParty" (someone else's open-source app).</summary>
+    public string Source { get; init; } = "suite";
+    /// <summary>Third-party apps only: who makes the app, shown to the person before they install it.</summary>
+    public string Publisher { get; init; } = "";
+    /// <summary>Third-party apps only: the licence as the project states it, for example "MIT or Apache-2.0".</summary>
+    public string License { get; init; } = "";
+    /// <summary>
+    /// For repositories that publish several products or tag styles: only releases whose tag starts with this text
+    /// count (for example "artcraft-v"), and the rest of the tag is the version. Empty means every release counts.
+    /// </summary>
+    public string TagPrefix { get; init; } = "";
+    /// <summary>When a release offers both a .exe and an .msi, the extension to prefer (for example ".exe").</summary>
+    public string PreferExtension { get; init; } = "";
+
+    [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";
     [JsonIgnore] public string RepoUrl => $"https://github.com/{Owner}/{Repo}";
 }
@@ -80,6 +95,8 @@ public sealed class AppSettings
     public bool AutoUpdate { get; set; } = false;
     /// <summary>12 or 24.</summary>
     public int CheckIntervalHours { get; set; } = 24;
+    /// <summary>False hides the third-party section and skips checking those repositories.</summary>
+    public bool ShowThirdParty { get; set; } = true;
     public DateTimeOffset? LastCheckedUtc { get; set; }
 }
 

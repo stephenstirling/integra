@@ -21,6 +21,7 @@ public sealed partial class SettingsPage : Page
         ThemeBox.SelectedIndex = (int)s.Theme;
         AutoSwitch.IsOn = s.AutoUpdate;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
+        ThirdPartySwitch.IsOn = s.ShowThirdParty;
         VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © Stephen Stirling";
         _loading = false;
     }
@@ -37,6 +38,13 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         var on = AutoSwitch.IsOn;
         App.Suite.Settings.Update(s => s.AutoUpdate = on);
+    }
+
+    private void ThirdPartySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = ThirdPartySwitch.IsOn;
+        App.Suite.Settings.Update(s => s.ShowThirdParty = on);
     }
 
     private void IntervalBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

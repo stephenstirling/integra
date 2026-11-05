@@ -1,0 +1,40 @@
+# Third-party apps in Integra
+
+Integra's catalog (`src/Integra/Assets/catalog.json`) can list open-source apps that are not part of the suite. Add an entry with these extra fields:
+
+```json
+{
+  "id": "artcraft",
+  "name": "ArtCraft",
+  "description": "Crafting engine for artists, designers and filmmakers",
+  "owner": "storytold",
+  "repo": "artcraft",
+  "order": 101,
+  "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+  "source": "thirdParty",
+  "publisher": "Storytold",
+  "license": "MIT or Apache-2.0",
+  "tagPrefix": "artcraft-v",
+  "preferExtension": ".exe"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `source` | `"thirdParty"` turns on the labelling, the install confirmation and the no-automatic-updates rule. Omit it (or use `"suite"`) for the four suite apps. |
+| `publisher` | Who makes the app. Shown to the person before they install. |
+| `license` | The licence as the project states it. |
+| `tagPrefix` | For repositories whose tags aren't plain versions or that publish several products. Only releases whose tag starts with this text count, and the rest of the tag is the version (`artcraft-v0.32.0` is version 0.32.0). |
+| `preferExtension` | When a release offers both `.exe` and `.msi`, which to prefer. |
+
+## What qualifies
+
+- Open source, with the licence stated by the project.
+- Public GitHub repository with published (non-draft, non-prerelease) releases that attach a 64-bit Windows file: `.msixbundle`, `.msix`, `.zip` with the app's exe, `.msi` or `.exe`.
+- Downloads come only from GitHub hosts, exactly as for the suite apps.
+
+## Rules
+
+- Keep the publisher's name and licence accurate. Check them on the project's repository, not from memory.
+- Use the neutral `thirdparty.png` icon unless the publisher's licence and brand rules clearly allow their artwork.
+- Don't describe a third-party app as endorsed, reviewed or supported by Integra.
