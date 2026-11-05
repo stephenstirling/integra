@@ -137,10 +137,8 @@ public static class GitHubReleaseClient
     /// </summary>
     public static async Task<string> GetTextAsync(ReleaseAsset asset, int maxBytes, CancellationToken ct)
     {
-        if (asset.MirrorsAllowed && asset.Sha256 is null)
-            throw new UserFacingException("This download has no published checksum, so Integra won't use it.");
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !(asset.MirrorsAllowed ? VideoLanReleaseClient.IsOfficialHost(uri) : IsAllowedHost(uri)))
-            throw new UserFacingException("The download address isn't one Integra trusts for this app, so it won't use it.");
+        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsAllowedHost(uri))
+            throw new UserFacingException("The download address isn't a GitHub address, so Integra won't use it.");
         if (asset.Size > maxBytes)
             throw new UserFacingException($"{asset.Name} is much bigger than expected, so Integra won't use it.");
 
@@ -182,8 +180,10 @@ public static class GitHubReleaseClient
     /// <summary>Downloads a release asset to <paramref name="destination"/>, checks its SHA-256 when GitHub gave one, and returns the lower-case SHA-256 of what was downloaded.</summary>
     public static async Task<string> DownloadAsync(ReleaseAsset asset, string destination, IProgress<double>? progress, CancellationToken ct)
     {
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsAllowedHost(uri))
-            throw new UserFacingException("The download address isn't a GitHub address, so Integra won't use it.");
+        if (asset.MirrorsAllowed && asset.Sha256 is null)
+            throw new UserFacingException("This download has no published checksum, so Integra won't use it.");
+        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !(asset.MirrorsAllowed ? VideoLanReleaseClient.IsOfficialHost(uri) : IsAllowedHost(uri)))
+            throw new UserFacingException("The download address isn't one Integra trusts for this app, so it won't use it.");
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         var part = destination + ".part";
