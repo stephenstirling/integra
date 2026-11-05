@@ -193,7 +193,9 @@
       "installArgs": "-install -branch auto",
       "repairArgs": "-repair -branch auto",
       "uninstallArgs": "-uninstall -branch auto",
-      "requiresProgram": "Discord"
+      "requiresProgram": "Discord",
+      "requiresApp": "discord",
+      "readyPath": "%LOCALAPPDATA%\\Discord\\app-*\\modules\\discord_desktop_core-*"
     },
     "warning": "Warning: modifying the Discord app is against Discord's Terms of Service and could put your account at risk. Discord's own updates remove the change, so use Repair afterwards. The tool is unsigned, so Windows may warn about it."
   },

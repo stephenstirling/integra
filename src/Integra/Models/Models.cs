@@ -69,6 +69,10 @@ public sealed class ToolSpec
     public string InstallArgs { get; init; } = "";
     public string RepairArgs { get; init; } = "";
     public string UninstallArgs { get; init; } = "";
+    /// <summary>Catalog id of the app that must be installed first (discord). Install several adds it ahead of this one.</summary>
+    public string RequiresApp { get; init; } = "";
+    /// <summary>A folder pattern (with * in folder names, %VARIABLES% allowed) that exists once the required program has finished its own first-run setup. The tool waits for it.</summary>
+    public string ReadyPath { get; init; } = "";
     /// <summary>Name in Windows' installed-programs list of the program this tool modifies. Installing is refused while it is missing.</summary>
     public string RequiresProgram { get; init; } = "";
 }

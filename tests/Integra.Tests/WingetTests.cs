@@ -243,3 +243,36 @@ public class WebOnlyTests
         Assert.StartsWith("https://www.nvidia.com/", e.RepoUrl);
     }
 }
+
+public class PathGlobTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "integra-glob-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    [Fact]
+    public void A_star_matches_part_of_a_folder_name()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "Discord", "app-1.0.9200", "modules", "discord_desktop_core-1"));
+
+        Assert.True(PathGlob.DirectoryExists(Path.Combine(_root, "Discord", "app-*", "modules", "discord_desktop_core-*")));
+    }
+
+    [Fact]
+    public void A_missing_part_means_not_ready()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "Discord", "app-1.0.9200", "modules"));
+
+        Assert.False(PathGlob.DirectoryExists(Path.Combine(_root, "Discord", "app-*", "modules", "discord_desktop_core-*")));
+    }
+
+    [Fact]
+    public void Vencord_waits_for_discords_core_module_and_needs_discord_first()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Integra", "Assets", "catalog.json");
+        var v = System.Text.Json.JsonSerializer.Deserialize<List<CatalogEntry>>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Single(e => e.Id == "vencord");
+
+        Assert.Equal("discord", v.Tool!.RequiresApp);
+        Assert.Contains("discord_desktop_core", v.Tool.ReadyPath);
+    }
+}

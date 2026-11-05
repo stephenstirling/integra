@@ -369,6 +369,19 @@ public sealed class InstallerService
         if (tool.RequiresProgram.Length > 0 && !IsProgramInstalled(tool.RequiresProgram))
             throw new UserFacingException($"{entry.Name} changes {tool.RequiresProgram}, which isn't installed. Install {tool.RequiresProgram} first.");
 
+        if (tool.ReadyPath.Length > 0 && !PathGlob.DirectoryExists(tool.ReadyPath))
+        {
+            // The program was just installed and is still downloading its own parts on first start.
+            stage($"Waiting for {tool.RequiresProgram} to finish setting up…");
+            var until = DateTime.UtcNow + TimeSpan.FromMinutes(4);
+            while (!PathGlob.DirectoryExists(tool.ReadyPath))
+            {
+                if (DateTime.UtcNow > until)
+                    throw new UserFacingException($"{tool.RequiresProgram} hasn't finished setting itself up. Let it open and finish, then try {entry.Name} again.");
+                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+            }
+        }
+
         // The tool stays in Integra's own folder so it can repair or undo its change later.
         var dir = Path.Combine(AppPaths.Tools, entry.Id);
         Directory.CreateDirectory(dir);

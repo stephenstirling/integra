@@ -246,8 +246,25 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>Installs or updates the chosen apps one after another, with no setup windows where the app allows it.</summary>
     public async Task InstallManyAsync(IEnumerable<AppItem> items)
     {
-        foreach (var item in items.ToList())
+        foreach (var item in OrderWithDependencies(items))
             await InstallOrUpdateAsync(item, silent: true);
+    }
+
+    /// <summary>The chosen apps with any app they need (Discord for Vencord) added first when it isn't installed.</summary>
+    internal List<AppItem> OrderWithDependencies(IEnumerable<AppItem> chosen)
+    {
+        var list = chosen.ToList();
+        var ordered = new List<AppItem>();
+        void Add(AppItem item)
+        {
+            if (ordered.Contains(item)) return;
+            if (item.Entry.Tool is { RequiresApp.Length: > 0 } t &&
+                _allItems.FirstOrDefault(a => a.Id == t.RequiresApp) is { Record: null } needed)
+                Add(needed);
+            ordered.Add(item);
+        }
+        foreach (var item in list) Add(item);
+        return ordered;
     }
 
     public async Task RepairAsync(AppItem item)

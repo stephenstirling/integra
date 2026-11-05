@@ -92,6 +92,17 @@ public sealed partial class AppsPage : Page
         all.Click += (_, _) => { syncing = true; foreach (var b in boxes) b.Box.IsChecked = all.IsChecked; syncing = false; };
         foreach (var b in boxes) b.Box.Click += (_, _) => { if (!syncing) all.IsChecked = boxes.All(x => x.Box.IsChecked == true) ? true : boxes.Any(x => x.Box.IsChecked == true) ? null : false; };
 
+        // Ticking an app that needs another (Vencord needs Discord) ticks the other one too, when it isn't installed.
+        foreach (var (item, box) in boxes)
+        {
+            if (item.Entry.Tool is not { RequiresApp.Length: > 0 } tool) continue;
+            var needed = boxes.FirstOrDefault(b => b.Item.Id == tool.RequiresApp);
+            if (needed.Box is null) continue;
+            box.Content += $" · installs {needed.Item.Name} first";
+            box.Click += (_, _) => { if (box.IsChecked == true) needed.Box.IsChecked = true; };
+            needed.Box.Click += (_, _) => { if (needed.Box.IsChecked != true) box.IsChecked = false; };
+        }
+
         var note = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,

@@ -88,3 +88,10 @@ registers, if it differs from its catalog name); the person makes the choice the
 Battle.net installs through winget (`Blizzard.BattleNet`). The NVIDIA app has no winget package, so its entry uses
 `"provider": "web"`: Integra shows and opens it when found on the PC, and "Get" opens NVIDIA's download page. It can't
 install it, check for versions or update it (the app updates itself). It needs an NVIDIA graphics card.
+
+## Discord plus Vencord
+
+Vencord's catalog entry says `requiresApp: discord`. In **Install several**, ticking Vencord also ticks Discord (when it
+isn't installed), and Discord is always installed first. Discord installs through winget and then finishes its own
+first-run download, so Integra waits (up to four minutes) for the folder named by `readyPath` before applying Vencord.
+If Discord still isn't ready, the message asks you to let it open and finish, then try Vencord again.

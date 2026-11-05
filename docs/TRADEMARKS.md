@@ -14,8 +14,8 @@ unchanged, and never to suggest approval. Third-party apps are always labelled "
 ## Logos in this repository (private use)
 
 `src/Integra/Assets/Apps/brand/` holds logo images for the third-party apps: official images supplied by the
-repository owner for ArtCraft, Chrome, Epic Games, NVIDIA, Steam, VLC and Vencord (cropped square, background
-removed where needed), and drawn tiles from the simple-icons set for Battle.net and Discord.
+repository owner for ArtCraft, Battle.net, Chrome, Discord, Epic Games, NVIDIA, Steam, VLC and Vencord (cropped square, background
+removed where needed).
 
 **This repository is private on purpose.** Their owners' brand rules were not verified (see below), so do not make the
 repository public, and do not share a built Integra installer or release publicly while these files are in it. To
