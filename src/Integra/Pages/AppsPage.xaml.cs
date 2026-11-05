@@ -43,7 +43,7 @@ public sealed partial class AppsPage : Page
     /// <summary>A third-party app is installed only after the person has read who made it and where it comes from.</summary>
     private async Task<bool> ConfirmFirstThirdPartyInstallAsync(AppItem item)
     {
-        if (!item.IsThirdParty || item.Record is not null) return true;
+        if (!item.IsThirdParty || item.Record is not null || item.Entry.IsWebOnly) return true;
 
         var size = InstallerService.PickAsset(item.Latest ?? new ReleaseInfo(), item.Entry.PreferExtension)?.Size ?? 0;
         var sizeText = size > 0 ? $"The download is about {size / 1_000_000} MB. " : "";
@@ -67,7 +67,7 @@ public sealed partial class AppsPage : Page
     /// <summary>Pick several apps and install them one after another with no setup windows where the app allows it.</summary>
     private async void InstallSeveral_Click(object sender, RoutedEventArgs e)
     {
-        var candidates = Suite.Apps.Where(a => !a.IsBusy && (a.Record is null ? a.Check != CheckState.NoRelease : a.UpdateAvailable)).ToList();
+        var candidates = Suite.Apps.Where(a => !a.IsBusy && (a.Record is null ? !a.Entry.IsWebOnly && a.Check != CheckState.NoRelease : a.UpdateAvailable)).ToList();
         if (candidates.Count == 0)
         {
             await new ContentDialog { XamlRoot = XamlRoot, Title = "Nothing to install", Content = "Every app is installed and up to date, or has no release yet.", CloseButtonText = "OK" }.ShowAsync();

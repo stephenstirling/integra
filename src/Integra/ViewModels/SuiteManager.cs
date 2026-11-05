@@ -263,6 +263,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public async Task InstallOrUpdateAsync(AppItem item, bool silent = false)
     {
+        if (item.Entry.IsWebOnly && item.Record is null)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.Entry.RepoUrl) { UseShellExecute = true }); item.ActionError = null; }
+            catch { item.ActionError = "Couldn't open the download page."; }
+            return;
+        }
+
         if (item.IsBusy) return;
         item.BeginWork("Waiting…");
         RebuildUpdatable();

@@ -62,6 +62,7 @@ public sealed class AppItem : INotifyPropertyChanged
         get
         {
             const string winget = "with winget (Windows Package Manager), which checks the installer against its published manifest";
+            if (Entry.IsWebOnly) return "Integra can't install it: the maker doesn't offer a package source. Get it opens their download page, and Integra shows and opens it once it's installed.";
             if (Entry.IsWingetOnly) return $"Integra installs it {winget}.";
             var from = Entry.IsVideoLan ? "VideoLAN's download server (get.videolan.org)" : $"the GitHub releases of {Entry.RepoSlug}";
             var download = $"downloading it from {from} and checking the file's checksum when {Entry.SourceName} publishes one";
@@ -171,12 +172,12 @@ public sealed class AppItem : INotifyPropertyChanged
     public bool CanUninstall => !_busy && _record is not null;
 
     /// <summary>Install or Update button in the detail panel.</summary>
-    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? "Install" : "Up to date";
-    public bool CanPrimary => !_busy && (UpdateAvailable || (_record is null && _check != CheckState.NoRelease));
+    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install") : "Up to date";
+    public bool CanPrimary => !_busy && (UpdateAvailable || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
 
     /// <summary>The single button on a list row: Install, Update, or Open.</summary>
-    public string ListActionText => _record is null ? "Install" : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
-    public bool ListActionEnabled => !_busy && (_record is null ? _check != CheckState.NoRelease : UpdateAvailable || CanOpen || _record.Kind == InstallKind.Tool);
+    public string ListActionText => _record is null ? (Entry.IsWebOnly ? "Get" : "Install") : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
+    public bool ListActionEnabled => !_busy && (_record is null ? (Entry.IsWebOnly || _check != CheckState.NoRelease) : UpdateAvailable || CanOpen || _record.Kind == InstallKind.Tool);
 
     public string UpdateSummary => _record is null || _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
 

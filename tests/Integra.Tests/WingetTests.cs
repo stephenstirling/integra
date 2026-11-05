@@ -213,3 +213,33 @@ public class IconFinderTests : IDisposable
         Assert.Equal(Path.Combine(Personal, "vlc.png"), IconFinder.Find(Vlc, Personal, Bundled));
     }
 }
+
+public class WebOnlyTests
+{
+    private static List<CatalogEntry> Catalog()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Integra", "Assets", "catalog.json");
+        return System.Text.Json.JsonSerializer.Deserialize<List<CatalogEntry>>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    }
+
+    [Fact]
+    public void Battlenet_installs_through_winget()
+    {
+        var e = Catalog().Single(x => x.Id == "battlenet");
+
+        Assert.True(e.IsWingetOnly && e.IsThirdParty && e.SelfUpdates);
+        Assert.Equal("Blizzard.BattleNet", e.WingetId);
+    }
+
+    [Fact]
+    public async Task The_nvidia_app_is_found_but_not_installed_by_integra()
+    {
+        var e = Catalog().Single(x => x.Id == "nvidiaapp");
+
+        Assert.True(e.IsWebOnly);
+        Assert.Null(await ReleaseSource.GetLatestAsync(e));
+        Assert.Equal("NVIDIA", InstalledAppDetector.RuleFor(e).Publisher);
+        Assert.StartsWith("https://www.nvidia.com/", e.RepoUrl);
+    }
+}

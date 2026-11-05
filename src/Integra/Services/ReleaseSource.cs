@@ -21,7 +21,7 @@ public static class ReleaseSource
             };
         }
 
-        if (entry.IsWingetOnly) return null; // no other place to look
+        if (entry.IsWingetOnly || entry.IsWebOnly) return null; // no other place to look
 
         return entry.IsVideoLan ? await VideoLanReleaseClient.GetLatestAsync(ct).ConfigureAwait(false) : await GitHubReleaseClient.GetLatestAsync(entry, ct).ConfigureAwait(false);
     }

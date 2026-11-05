@@ -50,9 +50,11 @@ public sealed class CatalogEntry
     /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>
     public bool SelfUpdates { get; init; }
 
+    /// <summary>True for apps Integra can only find and open, not install: no package source exists, so Install opens the maker's download page.</summary>
+    [JsonIgnore] public bool IsWebOnly => Provider.Equals("web", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool IsWingetOnly => Provider.Equals("winget", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool IsVideoLan => Provider.Equals("videolan", StringComparison.OrdinalIgnoreCase);
-    [JsonIgnore] public string SourceName => IsVideoLan ? "VideoLAN's download server" : IsWingetOnly ? "winget" : "GitHub";
+    [JsonIgnore] public string SourceName => IsVideoLan ? "VideoLAN's download server" : IsWingetOnly ? "winget" : IsWebOnly ? "the maker's website" : "GitHub";
     [JsonIgnore] public bool HasWinget => WingetId.Length > 0;
     [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";

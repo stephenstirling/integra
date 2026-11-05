@@ -82,3 +82,9 @@ Modifying the Discord app is against Discord's Terms of Service, which the app's
 Entries with `defaultFor` ("PDF files") get a **Set as default…** button once installed. Windows protects file and link
 defaults, so Integra only opens Settings → Default apps on that app's page (`defaultAppName` is the name the app
 registers, if it differs from its catalog name); the person makes the choice there.
+
+## Battle.net and the NVIDIA app
+
+Battle.net installs through winget (`Blizzard.BattleNet`). The NVIDIA app has no winget package, so its entry uses
+`"provider": "web"`: Integra shows and opens it when found on the PC, and "Get" opens NVIDIA's download page. It can't
+install it, check for versions or update it (the app updates itself). It needs an NVIDIA graphics card.

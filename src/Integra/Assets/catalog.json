@@ -196,5 +196,44 @@
       "requiresProgram": "Discord"
     },
     "warning": "Warning: modifying the Discord app is against Discord's Terms of Service and could put your account at risk. Discord's own updates remove the change, so use Repair afterwards. The tool is unsigned, so Windows may warn about it."
+  },
+  {
+    "id": "battlenet",
+    "name": "Battle.net",
+    "description": "Blizzard game launcher",
+    "owner": "",
+    "repo": "",
+    "order": 108,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Blizzard Entertainment",
+    "license": "Proprietary (Blizzard)",
+    "provider": "winget",
+    "wingetId": "Blizzard.BattleNet",
+    "homepage": "https://www.blizzard.com/apps/battle.net/desktop",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "Battle.net",
+      "publisher": "Blizzard"
+    }
+  },
+  {
+    "id": "nvidiaapp",
+    "name": "NVIDIA app",
+    "description": "GPU drivers, game settings and recording (NVIDIA graphics card required)",
+    "owner": "",
+    "repo": "",
+    "order": 109,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "NVIDIA",
+    "license": "Proprietary (NVIDIA)",
+    "provider": "web",
+    "homepage": "https://www.nvidia.com/en-us/software/nvidia-app/",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "NVIDIA app",
+      "publisher": "NVIDIA"
+    }
   }
 ]
