@@ -57,7 +57,7 @@
     "owner": "storytold",
     "repo": "artcraft",
     "order": 101,
-    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "icon": "ms-appx:///Assets/Apps/artcraft.png",
     "source": "thirdParty",
     "publisher": "Storytold",
     "license": "MIT or Apache-2.0",
