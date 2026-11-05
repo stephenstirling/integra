@@ -57,6 +57,8 @@ public sealed class InstallerService
     {
         // A release with an integra-app.json says exactly which file to take and how to check it. Older releases
         // (no such file) are installed the old way, with only GitHub's own checksum to go on.
+        if (release.Provider == "winget") return await InstallWithWingetAsync(entry, release, stage, ct).ConfigureAwait(false);
+
         stage("Reading the release…");
         var manifest = await ReleaseManifest.TryLoadAsync(entry, release, ct).ConfigureAwait(false);
 
@@ -98,6 +100,31 @@ public sealed class InstallerService
         {
             TryDelete(file);
         }
+    }
+
+    // ----- winget -----
+
+    private static async Task<InstallRecord> InstallWithWingetAsync(CatalogEntry entry, ReleaseInfo release, Action<string> stage, CancellationToken ct)
+    {
+        stage("Installing with winget…");
+        await Winget.InstallOrUpgradeAsync(entry.WingetId, entry.Name, ct).ConfigureAwait(false);
+
+        // winget doesn't say where the app went, so look it up the same way a detected app is found.
+        stage("Finishing…");
+        var found = await InstalledAppDetector.DetectAsync(new[] { entry }, ct).ConfigureAwait(false);
+        found.TryGetValue(entry.Id, out var seen);
+
+        return new InstallRecord
+        {
+            Id = entry.Id,
+            Kind = InstallKind.Installer,
+            Version = seen is { Version.Length: > 0 } ? seen.Version : release.Version,
+            Path = seen?.Path,
+            ExeName = seen?.ExeName,
+            WingetId = entry.WingetId,
+            AssetName = "winget:" + entry.WingetId,
+            InstalledAt = DateTimeOffset.UtcNow,
+        };
     }
 
     // ----- MSIX -----
@@ -334,7 +361,7 @@ public sealed class InstallerService
     {
         InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
         InstallKind.Portable => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
-        InstallKind.Installer => record.IsDetected && !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
+        InstallKind.Installer => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
         _ => false,
     };
 
@@ -394,6 +421,10 @@ public sealed class InstallerService
                 await Task.Run(() => { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }, ct).ConfigureAwait(false);
                 break;
             }
+            case InstallKind.Installer when !string.IsNullOrEmpty(record.WingetId):
+                stage("Removing with winget…");
+                await Winget.UninstallAsync(record.WingetId, entry.Name, ct).ConfigureAwait(false);
+                break;
             default:
                 // Integra didn't install this one, so Windows' own list is the right place to remove it.
                 Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });

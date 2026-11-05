@@ -41,7 +41,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Description => Entry.Description;
     public BitmapImage? Icon { get; }
     public BitmapImage? ListIcon { get; }
-    public string ProjectLinkText => Entry.IsVideoLan ? "Project website" : "View on GitHub";
+    public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly ? "Project website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
     // ----- third-party labelling -----
@@ -51,9 +51,21 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>Shown under the name of a third-party app everywhere it appears.</summary>
     public string ThirdPartyLine => $"Third-party app by {PublisherText}";
     public string ThirdPartyNotice =>
-        $"{Name} is made by {PublisherText}, not by Stephen Stirling. Integra downloads it from {(Entry.IsVideoLan ? "VideoLAN's download server (get.videolan.org)" : $"the GitHub releases of {Entry.RepoSlug}")} " +
-        $"and checks the file's checksum when {Entry.SourceName} publishes one, but it doesn't review, support or vouch for the app." +
+        $"{Name} is made by {PublisherText}, not by Stephen Stirling. " + HowItIsInstalled +
+        " Integra doesn't review, support or vouch for the app." +
         (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "");
+
+    private string HowItIsInstalled
+    {
+        get
+        {
+            const string winget = "with winget (Windows Package Manager), which checks the installer against its published manifest";
+            if (Entry.IsWingetOnly) return $"Integra installs it {winget}.";
+            var from = Entry.IsVideoLan ? "VideoLAN's download server (get.videolan.org)" : $"the GitHub releases of {Entry.RepoSlug}";
+            var download = $"downloading it from {from} and checking the file's checksum when {Entry.SourceName} publishes one";
+            return Entry.HasWinget ? $"Integra installs it {winget}, or, if winget isn't available, by {download}." : $"Integra installs it by {download}.";
+        }
+    }
 
     /// <summary>Set by SuiteManager on the first app of each group in the list; empty on the others.</summary>
     public string SectionTitle { get; set; } = "";
@@ -85,7 +97,7 @@ public sealed class AppItem : INotifyPropertyChanged
     // ----- derived values the XAML binds to -----
 
     public bool UpdateAvailable =>
-        _record is not null && _latest is not null
+        _record is not null && _latest is not null && !Entry.SelfUpdates
         && !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
         && VersionUtil.IsNewer(_latest.Version, _record.Version);
 

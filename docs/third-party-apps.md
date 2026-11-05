@@ -54,3 +54,12 @@ is saved in Settings. Use a fine-grained token limited to the repositories you n
 It is stored encrypted for the current Windows account (DPAPI), sent only to api.github.com, and never used for
 third-party or VideoLAN downloads. Files are fetched through GitHub's API; the signed address GitHub redirects to is
 followed without the token.
+
+## winget and Steam
+
+A catalog entry can name a `wingetId`. When winget is available Integra asks it for the newest version
+(`winget show --exact`) and installs, updates and removes the app through it, silently and with winget's own checks
+against the community manifest. GitHub or VideoLAN is only the fallback. Entries with `"provider": "winget"` (Steam,
+`Valve.Steam`) have no other source. Closed-source apps are allowed as third-party apps; the licence line says so.
+`"selfUpdates": true` (Steam) means the app updates itself, so Integra never offers an update for it.
+Winget's output is read in English; if it can't be parsed Integra falls back instead of guessing.

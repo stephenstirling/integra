@@ -32,11 +32,18 @@ public sealed class CatalogEntry
 
     /// <summary>Where releases come from: "github" (default) or "videolan" (VideoLAN's own download server, for VLC, which has no GitHub releases).</summary>
     public string Provider { get; init; } = "github";
+    /// <summary>Windows Package Manager ID (for example "VideoLAN.VLC"). When set and winget works, winget installs and updates the app; Provider/GitHub is the fallback.</summary>
+    public string WingetId { get; init; } = "";
     /// <summary>Project page shown instead of the GitHub repository when the app isn't distributed through GitHub.</summary>
     public string Homepage { get; init; } = "";
 
+    /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>
+    public bool SelfUpdates { get; init; }
+
+    [JsonIgnore] public bool IsWingetOnly => Provider.Equals("winget", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool IsVideoLan => Provider.Equals("videolan", StringComparison.OrdinalIgnoreCase);
-    [JsonIgnore] public string SourceName => IsVideoLan ? "VideoLAN's download server" : "GitHub";
+    [JsonIgnore] public string SourceName => IsVideoLan ? "VideoLAN's download server" : IsWingetOnly ? "winget" : "GitHub";
+    [JsonIgnore] public bool HasWinget => WingetId.Length > 0;
     [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";
     [JsonIgnore] public string RepoUrl => Homepage.Length > 0 ? Homepage : $"https://github.com/{Owner}/{Repo}";
@@ -82,6 +89,8 @@ public sealed class InstallRecord
     /// <summary>Portable apps released with an integra-app.json: how to close this installed version (e.g. "Porta.exe --quit"). Null when its release had none.</summary>
     public string? StopCommand { get; set; }
     /// <summary>Portable apps released with an integra-app.json: the certificate thumbprint the exe was verified against.</summary>
+    /// <summary>Set when winget installed this app, so Uninstall goes through winget too.</summary>
+    public string? WingetId { get; set; }
     public string? SignerThumbprint { get; set; }
     public DateTimeOffset InstalledAt { get; set; }
 
@@ -112,6 +121,8 @@ public sealed class ReleaseInfo
     /// <summary>The tag without a leading "v".</summary>
     public string Version { get; init; } = "";
     public string HtmlUrl { get; init; } = "";
+    /// <summary>"winget" when the version came from Windows Package Manager and winget will do the install; empty otherwise.</summary>
+    public string Provider { get; init; } = "";
     public string Body { get; init; } = "";
     public IReadOnlyList<ReleaseAsset> Assets { get; init; } = Array.Empty<ReleaseAsset>();
 }

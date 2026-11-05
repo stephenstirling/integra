@@ -84,6 +84,27 @@
     "detect": {
       "displayName": "VLC media player",
       "publisher": "VideoLAN"
+    },
+    "wingetId": "VideoLAN.VLC"
+  },
+  {
+    "id": "steam",
+    "name": "Steam",
+    "description": "Game library and store",
+    "owner": "",
+    "repo": "",
+    "order": 103,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Valve",
+    "license": "Proprietary (Valve)",
+    "provider": "winget",
+    "wingetId": "Valve.Steam",
+    "homepage": "https://store.steampowered.com/about/",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "Steam",
+      "publisher": "Valve"
     }
   }
 ]
