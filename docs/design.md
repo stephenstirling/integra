@@ -47,6 +47,8 @@ Open-source apps from other publishers live in the same catalog with `"source": 
 - Settings > Show third-party apps (default on) hides the group and stops checking those repositories.
 - Their icon is Integra's neutral placeholder, never the publisher's artwork.
 
+Mockups (static images, not screenshots): [light](mockups/apps-third-party-light.png), [dark](mockups/apps-third-party-dark.png), [install confirmation](mockups/third-party-install-confirm.png).
+
 ## Updates page
 
 Only apps with a release newer than the installed version, each with an Update button. Header buttons: **Update all** and **Check now**, plus the last-checked time. A warning bar appears if GitHub couldn't be reached for some apps.
