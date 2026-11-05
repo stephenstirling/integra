@@ -89,7 +89,7 @@
                         <Button Content="Uninstall" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}" Click="Uninstall_Click" />
                     </StackPanel>
 
-                    <HyperlinkButton NavigateUri="{x:Bind RepoUri}" Content="View on GitHub" Padding="0" />
+                    <HyperlinkButton NavigateUri="{x:Bind RepoUri}" Content="{x:Bind ProjectLinkText}" Padding="0" />
                 </StackPanel>
             </ScrollViewer>
         </DataTemplate>

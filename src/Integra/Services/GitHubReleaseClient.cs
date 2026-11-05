@@ -137,8 +137,10 @@ public static class GitHubReleaseClient
     /// </summary>
     public static async Task<string> GetTextAsync(ReleaseAsset asset, int maxBytes, CancellationToken ct)
     {
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !IsAllowedHost(uri))
-            throw new UserFacingException("The download address isn't a GitHub address, so Integra won't use it.");
+        if (asset.MirrorsAllowed && asset.Sha256 is null)
+            throw new UserFacingException("This download has no published checksum, so Integra won't use it.");
+        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || !(asset.MirrorsAllowed ? VideoLanReleaseClient.IsOfficialHost(uri) : IsAllowedHost(uri)))
+            throw new UserFacingException("The download address isn't one Integra trusts for this app, so it won't use it.");
         if (asset.Size > maxBytes)
             throw new UserFacingException($"{asset.Name} is much bigger than expected, so Integra won't use it.");
 
@@ -149,8 +151,9 @@ public static class GitHubReleaseClient
             using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var finalUri = response.RequestMessage?.RequestUri;
-            if (finalUri is null || !IsAllowedHost(finalUri))
-                throw new UserFacingException("The download was redirected away from GitHub, so Integra stopped it.");
+            // Mirror hosts are acceptable only for files whose checksum came from the official server and is checked below.
+            if (finalUri is null || finalUri.Scheme != Uri.UriSchemeHttps || (!asset.MirrorsAllowed && !IsAllowedHost(finalUri)))
+                throw new UserFacingException("The download was redirected somewhere Integra doesn't trust, so it stopped.");
 
             await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var buffer = new MemoryStream();

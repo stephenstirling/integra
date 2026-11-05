@@ -38,3 +38,11 @@ Integra's catalog (`src/Integra/Assets/catalog.json`) can list open-source apps 
 - Keep the publisher's name and licence accurate. Check them on the project's repository, not from memory.
 - Use the neutral `thirdparty.png` icon unless the publisher's licence and brand rules clearly allow their artwork.
 - Don't describe a third-party app as endorsed, reviewed or supported by Integra.
+
+## Apps that aren't on GitHub (VLC)
+
+VLC's Windows player has no GitHub releases (github.com/videolan/vlc is a code mirror), so the catalog entry uses
+`"provider": "videolan"`. Integra then reads the newest 64-bit installer from `get.videolan.org/vlc/last/win64/`
+and the SHA-256 published beside it. The file may be served from a mirror, so Integra refuses to download it unless that
+checksum is present and matches. The first request must go to a VideoLAN host; mirrors are reached only by redirect.
+VLC is installed with its own setup program (Windows asks for permission), so Integra can't update it silently.

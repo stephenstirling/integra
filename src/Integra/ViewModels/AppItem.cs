@@ -41,6 +41,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Description => Entry.Description;
     public BitmapImage? Icon { get; }
     public BitmapImage? ListIcon { get; }
+    public string ProjectLinkText => Entry.IsVideoLan ? "Project website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
     // ----- third-party labelling -----
@@ -50,8 +51,8 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>Shown under the name of a third-party app everywhere it appears.</summary>
     public string ThirdPartyLine => $"Third-party app by {PublisherText}";
     public string ThirdPartyNotice =>
-        $"{Name} is made by {PublisherText}, not by Stephen Stirling. Integra downloads it from the GitHub releases of {Entry.RepoSlug} " +
-        "and checks the file's checksum when GitHub publishes one, but it doesn't review, support or vouch for the app." +
+        $"{Name} is made by {PublisherText}, not by Stephen Stirling. Integra downloads it from {(Entry.IsVideoLan ? "VideoLAN's download server (get.videolan.org)" : $"the GitHub releases of {Entry.RepoSlug}")} " +
+        $"and checks the file's checksum when {Entry.SourceName} publishes one, but it doesn't review, support or vouch for the app." +
         (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "");
 
     /// <summary>Set by SuiteManager on the first app of each group in the list; empty on the others.</summary>
@@ -90,7 +91,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public bool IsDetected => _record?.IsDetected == true;
     public string DetectedNote => IsDetected
-        ? "Found on this PC, installed outside Integra. Integra can check GitHub for newer versions and update it; it only changes this copy when you click Update."
+        ? "Found on this PC, installed outside Integra. Integra can check for newer versions and update it; it only changes this copy when you click Update."
         : "";
 
     public AppStatus Status =>

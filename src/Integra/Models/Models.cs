@@ -30,9 +30,16 @@ public sealed class CatalogEntry
     /// <summary>How to recognise a copy installed outside Integra. Omitted: match the program name and, for suite apps, the publisher.</summary>
     public DetectRule? Detect { get; init; }
 
+    /// <summary>Where releases come from: "github" (default) or "videolan" (VideoLAN's own download server, for VLC, which has no GitHub releases).</summary>
+    public string Provider { get; init; } = "github";
+    /// <summary>Project page shown instead of the GitHub repository when the app isn't distributed through GitHub.</summary>
+    public string Homepage { get; init; } = "";
+
+    [JsonIgnore] public bool IsVideoLan => Provider.Equals("videolan", StringComparison.OrdinalIgnoreCase);
+    [JsonIgnore] public string SourceName => IsVideoLan ? "VideoLAN's download server" : "GitHub";
     [JsonIgnore] public bool IsThirdParty => Source.Equals("thirdParty", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public string RepoSlug => $"{Owner}/{Repo}";
-    [JsonIgnore] public string RepoUrl => $"https://github.com/{Owner}/{Repo}";
+    [JsonIgnore] public string RepoUrl => Homepage.Length > 0 ? Homepage : $"https://github.com/{Owner}/{Repo}";
 }
 
 /// <summary>Catalog hints for finding an app that was installed by its own setup or the Store.</summary>
@@ -91,6 +98,8 @@ public sealed class ReleaseAsset
     public string Url { get; init; } = "";
     /// <summary>Lower-case hex SHA-256 when GitHub reports a digest for the asset, otherwise null.</summary>
     public string? Sha256 { get; init; }
+    /// <summary>True when the file may be served from a mirror host after redirects, because its checksum (required) was read from the official server.</summary>
+    public bool MirrorsAllowed { get; init; }
 }
 
 public sealed class ReleaseInfo

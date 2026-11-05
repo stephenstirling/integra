@@ -201,7 +201,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             {
                 try
                 {
-                    var release = await GitHubReleaseClient.GetLatestAsync(item.Entry);
+                    var release = await ReleaseSource.GetLatestAsync(item.Entry);
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                 }
@@ -251,11 +251,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
         try
         {
             item.SetStage("Looking up the latest release…");
-            var release = item.Latest ?? await GitHubReleaseClient.GetLatestAsync(item.Entry);
+            var release = item.Latest ?? await ReleaseSource.GetLatestAsync(item.Entry);
             if (release is null)
             {
                 item.Check = CheckState.NoRelease;
-                throw new UserFacingException($"{item.Name} has no published release on GitHub yet.");
+                throw new UserFacingException($"{item.Name} has no published release on {item.Entry.SourceName} yet.");
             }
             item.Latest = release;
             item.Check = CheckState.Ok;
