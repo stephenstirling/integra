@@ -12,6 +12,7 @@ namespace Integra.Services;
 /// </summary>
 public static class GitHubReleaseClient
 {
+    private static readonly TimeSpan DownloadInactivityTimeout = TimeSpan.FromMinutes(2);
     private static HttpClient Http = CreateClient();
 
     /// <summary>Tests only: replaces the network so a fake GitHub can be used. The host rules below still apply.</summary>
@@ -167,9 +168,12 @@ public static class GitHubReleaseClient
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         var part = destination + ".part";
 
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(DownloadInactivityTimeout);
+
         try
         {
-            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var finalUri = response.RequestMessage?.RequestUri;
@@ -179,15 +183,21 @@ public static class GitHubReleaseClient
             var total = response.Content.Headers.ContentLength ?? asset.Size;
             using var sha = SHA256.Create();
 
-            await using (var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+            await using (var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false))
             await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
                 var buffer = new byte[81920];
                 long done = 0;
                 int read;
-                while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                while (true)
                 {
-                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                    // Reset the inactivity window after every successful read. Large, healthy downloads
+                    // can take as long as they need; a stalled connection cannot hang forever.
+                    timeout.CancelAfter(DownloadInactivityTimeout);
+                    read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
+                    if (read == 0) break;
+
+                    await output.WriteAsync(buffer.AsMemory(0, read), timeout.Token).ConfigureAwait(false);
                     sha.TransformBlock(buffer, 0, read, null, 0);
                     done += read;
                     if (total > 0) progress?.Report(Math.Min(1.0, (double)done / total));
@@ -201,6 +211,10 @@ public static class GitHubReleaseClient
 
             File.Move(part, destination, overwrite: true);
             return actual;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new UserFacingException("The download stopped responding. Check the connection and try again.");
         }
         catch (HttpRequestException ex)
         {

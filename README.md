@@ -8,9 +8,10 @@ Integra is a small Windows app that installs, opens and updates the Stirling sui
 | **Capta** | HDR screen capture |
 | **Porta** | System search and launcher |
 | **Scripta** | Documents and PDF |
+| **Arca** | Archive manager: ZIP, 7z, RAR and more |
 
 - **No account.** No sign-in, no profile, no telemetry.
-- **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/ocula`, `capta`, `porta`, `scripta`). Nothing else is ever downloaded.
+- **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/ocula`, `capta`, `porta`, `scripta`, `arca`). Nothing else is ever downloaded.
 - **Windows 10 (1809+) and Windows 11, x64 only.** WinUI 3, .NET 8.
 
 ## Download
@@ -107,7 +108,7 @@ Release: push a tag such as `v0.2.0` (from `main`); the *Release* workflow build
 
 ## Icons
 
-`src/Integra/Assets/Apps/` holds each app's own mark, taken from its repository (Ocula's `Assets/`, Capta's `design/icons/Capta.ico`, Porta's `src/Porta/Assets/Porta.ico`, Scripta's new logo (branch `new-scripta-logo`, `logo512.png`)), as a 256 px `*.png` plus a 48 px `*-48.png` for list rows. `integra.png` and `integra.ico` are Integra's own mark: four tiles in the four apps' colours. If an app changes its icon, replace its file here and keep the name.
+`src/Integra/Assets/Apps/` holds each app's own mark, taken from its repository (Ocula's `Assets/`, Capta's `design/icons/Capta.ico`, Porta's `src/Porta/Assets/Porta.ico`, Scripta's new logo (branch `new-scripta-logo`, `logo512.png`), Arca's `src/Arca/Assets/Arca.png`), as a 256 px `*.png` plus a 48 px `*-48.png` for list rows. `integra.png` and `integra.ico` are Integra's own mark: four tiles in the four apps' colours. If an app changes its icon, replace its file here and keep the name.
 
 ## Licence
 

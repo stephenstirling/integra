@@ -29,6 +29,38 @@ public class ReleaseManifestTests
     [Fact]
     public void A_matching_manifest_is_accepted() => ReleaseManifest.Validate(Good(), Porta, Release, Win11);
 
+    [Theory]
+    [InlineData(nameof(AppManifest.Id))]
+    [InlineData(nameof(AppManifest.Repo))]
+    [InlineData(nameof(AppManifest.Arch))]
+    [InlineData(nameof(AppManifest.Tag))]
+    [InlineData(nameof(AppManifest.Version))]
+    [InlineData(nameof(AppManifest.Exe))]
+    [InlineData(nameof(AppManifest.ChecksumAsset))]
+    [InlineData(nameof(AppManifest.AssetPattern))]
+    [InlineData(nameof(AppManifest.SignerThumbprint))]
+    [InlineData(nameof(AppManifest.MinWindows))]
+    public void Explicit_null_required_fields_are_rejected_without_throwing_null_reference(string propertyName)
+    {
+        var malformed = Good();
+        typeof(AppManifest).GetProperty(propertyName)!.SetValue(malformed, null);
+
+        var message = Reason(() => ReleaseManifest.Validate(malformed, Porta, Release, Win11));
+
+        Assert.Contains("missing or empty", message);
+        Assert.Contains(char.ToLowerInvariant(propertyName[0]) + propertyName[1..], message);
+    }
+
+    [Fact]
+    public void A_null_optional_stop_command_is_treated_as_absent()
+    {
+        var manifest = Good();
+        typeof(AppManifest).GetProperty(nameof(AppManifest.StopCommand))!.SetValue(manifest, null);
+
+        ReleaseManifest.Validate(manifest, Porta, Release, Win11);
+    }
+
+
     [Fact]
     public void Wrong_app_repo_arch_or_version_is_refused()
     {
