@@ -18,7 +18,7 @@
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <!-- Integra is a plain (unpackaged), self-contained app: it ships as a zip on GitHub Releases, so there is
-         nothing to sign and no Windows App SDK runtime to install first. Settings live in %LOCALAPPDATA%\Integra. -->
+         no Windows App SDK runtime to install first. Settings live in %LOCALAPPDATA%\Integra. -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
@@ -28,7 +28,7 @@
     <Product>Integra</Product>
     <Company>Stephen Stirling</Company>
     <Authors>Stephen Stirling</Authors>
-    <Copyright>© 2026 Stephen Stirling</Copyright>
+    <Copyright>© Stephen Stirling</Copyright>
     <Version>0.1.0</Version>
     <ApplicationIcon>Assets\integra.ico</ApplicationIcon>
   </PropertyGroup>

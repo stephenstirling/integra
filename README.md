@@ -14,9 +14,42 @@ Integra is a small Windows app that installs, opens and updates the Stirling sui
 - **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/ocula`, `capta`, `porta`, `scripta`, `arca`). Nothing else is ever downloaded.
 - **Windows 10 (1809+) and Windows 11, x64 only.** WinUI 3, .NET 8.
 
+## Download
+
+Get the latest from the [Releases page](https://github.com/stephenstirling/integra/releases/latest). Windows 10 (1809) or 11, 64-bit. Nothing else needs installing. Two choices:
+
+- **Installer:** `Integra-<version>-win-x64-setup.exe`. Run it; it installs for you only (no administrator needed).
+- **Zip:** `Integra-<version>-win-x64.zip`. Unzip it (right-click > Extract All) and run **Integra.exe**.
+
+If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+
+**About that warning.** Integra is free and signed with a certificate I made myself, not a paid one, so Microsoft SmartScreen
+doesn't know it yet and **will still warn** you, even though the file is signed. The signature proves the download wasn't
+changed after I built it; it does not make Windows trust it. **Don't install my certificate or mark it as trusted**; you
+don't need to, and nothing in Integra asks you to.
+
+**Check your download** (optional):
+
+- **Checksum.** In PowerShell, in the folder you downloaded to, run
+  `Get-FileHash .\Integra-<version>-win-x64.zip -Algorithm SHA256` (or the `-setup.exe`) and compare it with the matching
+  line in **SHA256SUMS.txt** from the same release page.
+- **Built by this repository.** With the [GitHub CLI](https://cli.github.com/), run
+  `gh attestation verify .\Integra-<version>-win-x64.zip -R stephenstirling/integra`.
+- **Signature.** Right-click `Integra.exe` (or the installer) > Properties > Digital Signatures > Details > View Certificate >
+  Details > Thumbprint. The certificate is named **Integra** (Stephen Stirling) and its thumbprint is:
+
+  `2CB5396B04F94B7A17477E1E1525E81C8132AAAE`
+
+  Windows will say the certificate isn't trusted. That's expected. The public certificate (**Integra-signing.cer**) is on
+  each release, only so you can compare it.
+
+**Uninstall.** Installed with the installer: remove Integra in Windows *Settings > Apps*. Used the zip: close Integra and
+delete the folder. Apps Integra installed for you, and their data, stay where they are (remove them from Integra first
+if you want them gone). Settings are in `%LocalAppData%\Integra`.
+
 ## Privacy
 
-Integra contacts GitHub only when it checks for new releases (every time it starts, again every 12 or 24 hours while it stays open, and when you press **Check now**) and when it downloads an app you chose to install or update. The only identifying thing sent is the request header `Integra/0.1 (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 checksum GitHub publishes for the file when there is one. When you install an app whose release has an `integra-app.json`, Integra also downloads that file and the release's `SHA256SUMS.txt` (both tiny, also from GitHub only) to check the download.
+Integra contacts GitHub only when it checks for new releases (every time it starts, again every 12 or 24 hours while it stays open, and when you press **Check now**) and when it downloads an app you chose to install or update. The only identifying thing sent is the request header `Integra/<version> (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 checksum GitHub publishes for the file when there is one. When you install an app whose release has an `integra-app.json`, Integra also downloads that file and the release's `SHA256SUMS.txt` (both tiny, also from GitHub only) to check the download.
 
 Integra's own settings and its list of installed apps live in `%LOCALAPPDATA%\Integra`. Removing an app never touches that app's own data.
 
@@ -67,11 +100,11 @@ Requires Windows, Visual Studio 2026 (or 2022 17.8+) with the **.NET desktop** a
 dotnet build src/Integra/Integra.csproj -c Debug -p:Platform=x64
 ```
 
-or open `Integra.slnx`, choose **Debug | x64** and press F5. Integra is unpackaged and self-contained, so it needs no installer and no signing.
+or open `Integra.slnx`, choose **Debug | x64** and press F5. Integra is unpackaged and self-contained, so a local build needs no installer and no signing.
 
 Tests: `dotnet test tests/Integra.Tests` runs the offline tests. Set `INTEGRA_FIXTURES` (a folder of stand-in app releases) to also run the install, update and uninstall scenarios, which start and stop a real Porta, and add `INTEGRA_LIVE=1` to try the real GitHub release as well. They use a temporary data folder, never `%LOCALAPPDATA%Integra`.
 
-Release: push a tag such as `v0.1.0`; the *Release* workflow builds `Integra-<version>-win-x64.zip` and attaches it to a GitHub release.
+Release: push a tag such as `v0.2.0` (from `main`); the *Release* workflow builds a self-contained win-x64 zip and a setup installer, signs `Integra.exe`, `Integra.dll` and the installer with the self-made certificate (secrets `INTEGRA_SIGNING_PFX_BASE64` and `INTEGRA_SIGNING_PFX_PASSWORD`), adds `SHA256SUMS.txt`, the public `.cer` and a build attestation, and publishes the release with notes made from the commit titles. A tag named `dryrun-<anything>` does the same without publishing; the files are kept for a week as a workflow artifact. `tools/New-SigningCert.ps1` makes the certificate (run once). Never push a release tag until the README shows the certificate's thumbprint.
 
 ## Icons
 

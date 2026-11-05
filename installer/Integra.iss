@@ -1,7 +1,10 @@
-; Per-user installer for Integra. Version and the published folder come from the
-; release workflow: ISCC /DAppVersion=0.1.0 /DSourceDir=publish
+﻿; Per-user installer for Integra. Version and the published folder come from the
+; release workflow: ISCC /DAppVersion=0.1.0 /DAppVersionNumeric=0.1.0 /DSourceDir=publish
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "0.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\publish"
@@ -12,6 +15,11 @@ AppId={{6F2B8C1E-4D7A-4C3B-9E15-7A1D3B0C9F42}
 AppName=Integra
 AppVersion={#AppVersion}
 AppPublisher=Stephen Stirling
+AppCopyright=© Stephen Stirling
+VersionInfoVersion={#AppVersionNumeric}
+VersionInfoCompany=Stephen Stirling
+VersionInfoProductName=Integra
+VersionInfoCopyright=© Stephen Stirling
 AppPublisherURL=https://github.com/stephenstirling/integra
 DefaultDirName={localappdata}\Programs\Integra
 DefaultGroupName=Integra
