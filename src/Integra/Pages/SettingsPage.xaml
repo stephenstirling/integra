@@ -60,6 +60,8 @@
             <StackPanel Spacing="4">
                 <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="VersionText" />
+                <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Integra is independent and isn't affiliated with the makers of third-party apps. Their names and logos belong to their owners and appear only to identify the app." />
                 <HyperlinkButton Content="Integra on GitHub" NavigateUri="https://github.com/stephenstirling/integra" Padding="0" />
             </StackPanel>
         </StackPanel>

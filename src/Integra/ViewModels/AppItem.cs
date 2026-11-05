@@ -29,8 +29,9 @@ public sealed class AppItem : INotifyPropertyChanged
     public AppItem(CatalogEntry entry)
     {
         Entry = entry;
-        Icon = LoadImage(entry.Icon);
-        ListIcon = LoadImage(entry.Icon.Replace(".png", "-48.png", StringComparison.OrdinalIgnoreCase), fallback: entry.Icon);
+        var logo = IconFinder.Find(entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
+        Icon = logo is not null ? LoadFile(logo) ?? LoadImage(entry.Icon) : LoadImage(entry.Icon);
+        ListIcon = logo is not null ? Icon : LoadImage(entry.Icon.Replace(".png", "-48.png", StringComparison.OrdinalIgnoreCase), fallback: entry.Icon);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -182,6 +183,12 @@ public sealed class AppItem : INotifyPropertyChanged
     // ----- plumbing -----
 
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+    private static BitmapImage? LoadFile(string path)
+    {
+        try { return new BitmapImage(new Uri(path)); }
+        catch { return null; }
+    }
 
     private static BitmapImage? LoadImage(string iconAddress, string? fallback = null)
     {

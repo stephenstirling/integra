@@ -181,3 +181,35 @@ public class DefaultAppsTests
     public void The_catalog_name_is_used_when_no_registered_name_is_given() =>
         Assert.Equal("ms-settings:defaultapps?registeredAppUser=Scripta", InstallerService.DefaultAppsUri(new CatalogEntry { Id = "s", Name = "Scripta" }));
 }
+
+public class IconFinderTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "integra-icons-" + Guid.NewGuid().ToString("N"));
+    private string Personal => Path.Combine(_root, "personal");
+    private string Bundled => Path.Combine(_root, "bundled");
+
+    public IconFinderTests() { Directory.CreateDirectory(Personal); Directory.CreateDirectory(Bundled); }
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    private static CatalogEntry Vlc => new() { Id = "vlc", Name = "VLC" };
+
+    [Fact]
+    public void No_logo_means_the_catalog_icon_is_used() => Assert.Null(IconFinder.Find(Vlc, Personal, Bundled));
+
+    [Fact]
+    public void A_bundled_logo_is_found()
+    {
+        File.WriteAllText(Path.Combine(Bundled, "vlc.png"), "x");
+
+        Assert.Equal(Path.Combine(Bundled, "vlc.png"), IconFinder.Find(Vlc, Personal, Bundled));
+    }
+
+    [Fact]
+    public void A_personal_logo_beats_a_bundled_one()
+    {
+        File.WriteAllText(Path.Combine(Bundled, "vlc.png"), "x");
+        File.WriteAllText(Path.Combine(Personal, "vlc.png"), "y");
+
+        Assert.Equal(Path.Combine(Personal, "vlc.png"), IconFinder.Find(Vlc, Personal, Bundled));
+    }
+}

@@ -11,6 +11,8 @@ public static class AppPaths
     public static string SettingsFile => Path.Combine(Root, "settings.json");
     public static string InstalledFile => Path.Combine(Root, "installed.json");
     public static string TokenFile => Path.Combine(Root, "github-token.bin");
+    /// <summary>Logos the person adds themselves, named &lt;app id&gt;.png.</summary>
+    public static string Icons => Path.Combine(Root, "Icons");
     public static string Tools => Path.Combine(Root, "Tools");
     public static string Downloads => Path.Combine(Root, "Downloads");
     public static string Apps => Path.Combine(Root, "Apps");
