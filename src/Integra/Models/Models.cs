@@ -41,6 +41,10 @@ public sealed class CatalogEntry
     public string SilentArgs { get; init; } = "";
     /// <summary>Set for apps that are a command-line tool rather than an installed program.</summary>
     public ToolSpec? Tool { get; init; }
+    /// <summary>What the app can be the default for, in plain words ("PDF files"). Empty means no Set as default button.</summary>
+    public string DefaultFor { get; init; } = "";
+    /// <summary>The name the app registers in Windows' Default apps list when it differs from <see cref="Name"/>.</summary>
+    public string DefaultAppName { get; init; } = "";
     /// <summary>A caution shown with the third-party notice before the first install (for example that an app breaks another service's rules).</summary>
     public string Warning { get; init; } = "";
     /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>

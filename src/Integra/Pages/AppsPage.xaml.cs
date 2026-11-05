@@ -116,6 +116,13 @@ public sealed partial class AppsPage : Page
         if (chosen.Count > 0) await Suite.InstallManyAsync(chosen);
     }
 
+    private void SetDefault_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is not { } item) return;
+        try { InstallerService.OpenDefaultApps(item.Entry); item.ActionError = null; }
+        catch { item.ActionError = "Couldn't open Windows Settings."; }
+    }
+
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is { } item) Suite.Open(item);

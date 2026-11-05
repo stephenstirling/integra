@@ -166,3 +166,18 @@ public class ToolAndSilentTests
         Assert.Equal("VencordInstallerCli.exe", release.Assets.First(a => a.Name == tool.PreferAsset).Name);
     }
 }
+
+public class DefaultAppsTests
+{
+    [Fact]
+    public void The_settings_address_names_the_app()
+    {
+        var uri = InstallerService.DefaultAppsUri(new CatalogEntry { Id = "c", Name = "Chrome", DefaultAppName = "Google Chrome" });
+
+        Assert.Equal("ms-settings:defaultapps?registeredAppUser=Google%20Chrome", uri);
+    }
+
+    [Fact]
+    public void The_catalog_name_is_used_when_no_registered_name_is_given() =>
+        Assert.Equal("ms-settings:defaultapps?registeredAppUser=Scripta", InstallerService.DefaultAppsUri(new CatalogEntry { Id = "s", Name = "Scripta" }));
+}

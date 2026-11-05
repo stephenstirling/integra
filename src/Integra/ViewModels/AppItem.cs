@@ -107,6 +107,9 @@ public sealed class AppItem : INotifyPropertyChanged
         Entry.HasWinget || Entry.Tool is not null || Entry.IsWingetOnly || Entry.SilentArgs.Length > 0 ||
         (_latest?.Assets.Any(a => !(a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))) ?? false);
 
+    public bool CanSetDefault => !_busy && _record is not null && Entry.DefaultFor.Length > 0;
+    public string SetDefaultTip => $"Opens Windows Settings, where you choose {Name} as the default for {Entry.DefaultFor}.";
+
     public bool IsDetected => _record?.IsDetected == true;
     public string DetectedNote => IsDetected
         ? "Found on this PC, installed outside Integra. Integra can check for newer versions and update it; it only changes this copy when you click Update."

@@ -9,7 +9,8 @@
     "icon": "ms-appx:///Assets/Apps/ocula.png",
     "detect": {
       "packageName": "StephenStirling.Ocula"
-    }
+    },
+    "defaultFor": "photos and images"
   },
   {
     "id": "capta",
@@ -39,7 +40,8 @@
     "owner": "stephenstirling",
     "repo": "scripta",
     "order": 4,
-    "icon": "ms-appx:///Assets/Apps/scripta.png"
+    "icon": "ms-appx:///Assets/Apps/scripta.png",
+    "defaultFor": "PDF files"
   },
   {
     "id": "arca",
@@ -48,7 +50,8 @@
     "owner": "stephenstirling",
     "repo": "arca",
     "order": 5,
-    "icon": "ms-appx:///Assets/Apps/arca.png"
+    "icon": "ms-appx:///Assets/Apps/arca.png",
+    "defaultFor": "ZIP, 7z and RAR archives"
   },
   {
     "id": "artcraft",
@@ -86,7 +89,9 @@
       "displayName": "VLC media player",
       "publisher": "VideoLAN"
     },
-    "wingetId": "VideoLAN.VLC"
+    "wingetId": "VideoLAN.VLC",
+    "defaultFor": "video and audio files",
+    "defaultAppName": "VLC media player"
   },
   {
     "id": "steam",
@@ -126,7 +131,9 @@
     "detect": {
       "displayName": "Google Chrome",
       "publisher": "Google"
-    }
+    },
+    "defaultFor": "web links and pages",
+    "defaultAppName": "Google Chrome"
   },
   {
     "id": "epic",

@@ -87,6 +87,8 @@
                         <Button Content="{x:Bind PrimaryText, Mode=OneWay}" IsEnabled="{x:Bind CanPrimary, Mode=OneWay}"
                                 Style="{StaticResource AccentButtonStyle}" Click="Primary_Click" />
                         <Button Content="Uninstall" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}" Click="Uninstall_Click" />
+                        <Button Content="Set as default…" Visibility="{x:Bind CanSetDefault, Mode=OneWay}" Click="SetDefault_Click"
+                                ToolTipService.ToolTip="{x:Bind SetDefaultTip}" />
                     </StackPanel>
 
                     <HyperlinkButton NavigateUri="{x:Bind RepoUri}" Content="{x:Bind ProjectLinkText}" Padding="0" />

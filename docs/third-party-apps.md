@@ -76,3 +76,9 @@ themselves. Vencord is a `tool` entry: Integra downloads `VencordInstallerCli.ex
 keeps it in `%LOCALAPPDATA%\Integra\Tools\vencord`, runs `-install -branch auto`, and offers Repair
 (`-repair -branch auto`) and Uninstall (`-uninstall -branch auto`). It refuses to run when Discord isn't installed.
 Modifying the Discord app is against Discord's Terms of Service, which the app's notice says before installing.
+
+## Set as default
+
+Entries with `defaultFor` ("PDF files") get a **Set as default…** button once installed. Windows protects file and link
+defaults, so Integra only opens Settings → Default apps on that app's page (`defaultAppName` is the name the app
+registers, if it differs from its catalog name); the person makes the choice there.

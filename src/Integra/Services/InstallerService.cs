@@ -432,6 +432,16 @@ public sealed class InstallerService
         _ => false,
     };
 
+    /// <summary>The Settings address for an app's own page in Default apps. Windows alone may change a default, so Integra only takes the person there.</summary>
+    public static string DefaultAppsUri(CatalogEntry entry)
+    {
+        var name = entry.DefaultAppName.Length > 0 ? entry.DefaultAppName : entry.Name;
+        return "ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(name);
+    }
+
+    public static void OpenDefaultApps(CatalogEntry entry) =>
+        Process.Start(new ProcessStartInfo(DefaultAppsUri(entry)) { UseShellExecute = true });
+
     public static void Open(InstallRecord record)
     {
         switch (record.Kind)
