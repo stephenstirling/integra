@@ -120,11 +120,19 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'release'
           $flags = @()
           if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
-          gh release create $env:TAG --verify-tag --title "Integra $env:VERSION" `
-            --notes-file (Join-Path $env:RUNNER_TEMP 'release-notes.md') @flags `
-            (Join-Path $dir "Integra-$env:VERSION-win-x64.zip") (Join-Path $dir "Integra-$env:VERSION-win-x64-setup.exe") `
-            (Join-Path $dir 'SHA256SUMS.txt') (Join-Path $dir 'Integra-signing.cer')
-          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }
+          $files = @((Join-Path $dir "Integra-$env:VERSION-win-x64.zip"), (Join-Path $dir "Integra-$env:VERSION-win-x64-setup.exe"),
+                     (Join-Path $dir 'SHA256SUMS.txt'), (Join-Path $dir 'Integra-signing.cer'))
+          $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          # A release made by hand on github.com (which also creates the tag) is filled in rather than refused.
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @files --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed.' }
+            gh release edit $env:TAG --title "Integra $env:VERSION" --notes-file $notes --draft=false @flags
+          } else {
+            gh release create $env:TAG --verify-tag --title "Integra $env:VERSION" --notes-file $notes @flags @files
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }
 
       - name: Keep the files (dry run only)
         if: steps.ver.outputs.publish != 'true'
