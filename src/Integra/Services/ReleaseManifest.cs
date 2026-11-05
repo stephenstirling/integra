@@ -33,6 +33,10 @@ public static class ReleaseManifest
     /// <summary>Throws a plain-language <see cref="UserFacingException"/> if the manifest doesn't fit this app, release or PC.</summary>
     public static void Validate(AppManifest m, CatalogEntry entry, ReleaseInfo release, Version windows)
     {
+        // Validate the context before Bad() captures entry and release for its error message.
+        if (entry is null || release is null || windows is null)
+            throw new UserFacingException("The release information is incomplete, so Integra won't install it.");
+
         UserFacingException Bad(string why) => new($"{entry.Name} {release.Tag} can't be installed: its {FileName} {why}.");
         string Required(string? value, string field)
         {
@@ -41,7 +45,6 @@ public static class ReleaseManifest
         }
 
         if (m is null) throw Bad("is empty");
-        if (entry is null || release is null || windows is null) throw Bad("can't be checked because release information is incomplete");
         if (m.Schema != 1) throw new UserFacingException($"{entry.Name} {release.Tag} uses a newer app description (schema {m.Schema}) than this Integra understands. Update Integra first.");
 
         var id = Required(m.Id, "id");
