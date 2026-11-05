@@ -30,6 +30,26 @@ public class ReleaseManifestTests
     public void A_matching_manifest_is_accepted() => ReleaseManifest.Validate(Good(), Porta, Release, Win11);
 
     [Theory]
+    [InlineData("manifest")]
+    [InlineData("catalog entry")]
+    [InlineData("release")]
+    [InlineData("Windows version")]
+    public void Null_validation_context_is_rejected_with_a_user_facing_error(string missing)
+    {
+        var error = Assert.Throws<UserFacingException>(() => missing switch
+        {
+            "manifest" => ReleaseManifest.Validate(null!, Porta, Release, Win11),
+            "catalog entry" => ReleaseManifest.Validate(Good(), null!, Release, Win11),
+            "release" => ReleaseManifest.Validate(Good(), Porta, null!, Win11),
+            "Windows version" => ReleaseManifest.Validate(Good(), Porta, Release, null!),
+            _ => throw new ArgumentOutOfRangeException(nameof(missing)),
+        });
+
+        Assert.Contains("release information is incomplete", error.Message);
+    }
+
+
+    [Theory]
     [InlineData(nameof(AppManifest.Id))]
     [InlineData(nameof(AppManifest.Repo))]
     [InlineData(nameof(AppManifest.Arch))]
