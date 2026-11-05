@@ -106,5 +106,25 @@
       "displayName": "Steam",
       "publisher": "Valve"
     }
+  },
+  {
+    "id": "chrome",
+    "name": "Google Chrome",
+    "description": "Web browser",
+    "owner": "",
+    "repo": "",
+    "order": 104,
+    "icon": "ms-appx:///Assets/Apps/thirdparty.png",
+    "source": "thirdParty",
+    "publisher": "Google",
+    "license": "Proprietary (Google)",
+    "provider": "winget",
+    "wingetId": "Google.Chrome",
+    "homepage": "https://www.google.com/chrome/",
+    "selfUpdates": true,
+    "detect": {
+      "displayName": "Google Chrome",
+      "publisher": "Google"
+    }
   }
 ]

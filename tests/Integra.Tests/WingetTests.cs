@@ -95,4 +95,21 @@ public class WingetTests : IDisposable
         Assert.True(entry.IsWingetOnly);
         Assert.Equal("Valve", InstalledAppDetector.RuleFor(new CatalogEntry { Id = "s", Name = "Steam", Detect = new DetectRule { Publisher = "Valve" } }).Publisher);
     }
+
+    [Theory]
+    [InlineData("steam", "Valve.Steam")]
+    [InlineData("chrome", "Google.Chrome")]
+    public void The_catalog_lists_self_updating_winget_apps(string id, string wingetId)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Integra", "Assets", "catalog.json");
+        var entries = System.Text.Json.JsonSerializer.Deserialize<List<CatalogEntry>>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        var e = entries.Single(x => x.Id == id);
+
+        Assert.True(e.IsThirdParty);
+        Assert.True(e.IsWingetOnly);
+        Assert.True(e.SelfUpdates);
+        Assert.Equal(wingetId, e.WingetId);
+        Assert.True(Winget.IsValidId(e.WingetId));
+    }
 }
