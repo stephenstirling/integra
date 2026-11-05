@@ -36,15 +36,19 @@ public class ReleaseManifestTests
     [InlineData("Windows version")]
     public void Null_validation_context_is_rejected_with_a_user_facing_error(string missing)
     {
-        var error = Assert.Throws<UserFacingException>(() => missing switch
+        Action act = () =>
         {
-            "manifest" => ReleaseManifest.Validate(null!, Porta, Release, Win11),
-            "catalog entry" => ReleaseManifest.Validate(Good(), null!, Release, Win11),
-            "release" => ReleaseManifest.Validate(Good(), Porta, null!, Win11),
-            "Windows version" => ReleaseManifest.Validate(Good(), Porta, Release, null!),
-            _ => throw new ArgumentOutOfRangeException(nameof(missing)),
-        });
+            switch (missing)
+            {
+                case "manifest": ReleaseManifest.Validate(null!, Porta, Release, Win11); break;
+                case "catalog entry": ReleaseManifest.Validate(Good(), null!, Release, Win11); break;
+                case "release": ReleaseManifest.Validate(Good(), Porta, null!, Win11); break;
+                case "Windows version": ReleaseManifest.Validate(Good(), Porta, Release, null!); break;
+                default: throw new ArgumentOutOfRangeException(nameof(missing));
+            }
+        };
 
+        var error = Assert.Throws<UserFacingException>(act);
         Assert.Contains("release information is incomplete", error.Message);
     }
 
