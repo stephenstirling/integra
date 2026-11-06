@@ -546,7 +546,8 @@ public sealed class InstallerService
             "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
             "$n = $env:INTEGRA_NAMES -split '\\|'; " +
             "$r = @(Get-AppxPackage | Where-Object { $n -contains $_.Name } | Sort-Object Version -Descending | " +
-            "ForEach-Object { [pscustomobject]@{ Name=$_.Name; Version=[string]$_.Version; FullName=$_.PackageFullName; Family=$_.PackageFamilyName; Location=$_.InstallLocation } }); " +
+            "ForEach-Object { $app = $null; try { $app = @((Get-AppxPackageManifest -Package $_.PackageFullName).Package.Applications.Application)[0] } catch {}; " +
+            "[pscustomobject]@{ Name=$_.Name; Version=[string]$_.Version; FullName=$_.PackageFullName; Family=$_.PackageFamilyName; Location=$_.InstallLocation; AppId=[string]$app.Id; Exe=[string]$app.Executable } }); " +
             "if ($r.Count -gt 0) { ConvertTo-Json -InputObject $r -Compress }";
 
         var result = await PowerShell.RunAsync(script, new() { ["INTEGRA_NAMES"] = string.Join('|', list) }, ct).ConfigureAwait(false);
@@ -562,7 +563,9 @@ public sealed class InstallerService
             var name = S("Name");
             if (found.ContainsKey(name)) continue; // newest first, keep the first
             var location = S("Location");
-            var (appId, exe) = ReadManifestApp(location);
+            string? appId = S("AppId") is { Length: > 0 } id ? id : null;
+            string? exe = S("Exe") is { Length: > 0 } x ? Path.GetFileName(x) : null;
+            if (appId is null) (appId, exe) = ReadManifestApp(location);
             found[name] = new PackageInfo(name, S("Version"), S("FullName"), S("Family"), location, appId, exe);
         }
         return found;
