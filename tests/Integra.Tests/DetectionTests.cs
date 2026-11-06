@@ -105,3 +105,23 @@ public class DetectionTests
         Assert.False(new InstallRecord().IsDetected);
     }
 }
+
+public class ExePathTests
+{
+    [Fact]
+    public void FromProgram_FindsExeFromUsualLocations()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "integra-exe-" + Guid.NewGuid().ToString("N"));
+        var app = Path.Combine(dir, "app-1.2.3");
+        Directory.CreateDirectory(app);
+        File.WriteAllText(Path.Combine(app, "Thing.exe"), "");
+        try
+        {
+            var rule = new DetectRule { DisplayName = "Thing", ExePaths = new[] { Path.Combine(dir, "app-*", "Thing.exe") } };
+            var entry = new CatalogEntry { Id = "thing", Name = "Thing" };
+            var record = InstalledAppDetector.FromProgram(entry, rule, new InstalledProgram("Thing", null, "1.2.3", null, null));
+            Assert.Equal(Path.Combine(app, "Thing.exe"), record.Path);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}

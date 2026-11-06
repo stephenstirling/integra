@@ -110,7 +110,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "Steam",
-      "publisher": "Valve"
+      "publisher": "Valve",
+      "exePaths": ["%ProgramFiles(x86)%\\Steam\\steam.exe", "%ProgramFiles%\\Steam\\steam.exe"]
     }
   },
   {
@@ -130,7 +131,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "Google Chrome",
-      "publisher": "Google"
+      "publisher": "Google",
+      "exePaths": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe", "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe", "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"]
     },
     "defaultFor": "web links and pages",
     "defaultAppName": "Google Chrome"
@@ -152,7 +154,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "Epic Games Launcher",
-      "publisher": "Epic Games"
+      "publisher": "Epic Games",
+      "exePaths": ["%ProgramFiles(x86)%\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe", "%ProgramFiles(x86)%\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe"]
     }
   },
   {
@@ -172,7 +175,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "Discord",
-      "publisher": "Discord"
+      "publisher": "Discord",
+      "exePaths": ["%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"]
     }
   },
   {
@@ -216,7 +220,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "Battle.net",
-      "publisher": "Blizzard"
+      "publisher": "Blizzard",
+      "exePaths": ["%ProgramFiles(x86)%\\Battle.net\\Battle.net Launcher.exe", "%ProgramFiles(x86)%\\Battle.net\\Battle.net.exe"]
     }
   },
   {
@@ -235,7 +240,8 @@
     "selfUpdates": true,
     "detect": {
       "displayName": "NVIDIA app",
-      "publisher": "NVIDIA"
+      "publisher": "NVIDIA",
+      "exePaths": ["%ProgramFiles%\\NVIDIA Corporation\\NVIDIA app\\CEF\\NVIDIA app.exe"]
     }
   }
 ]

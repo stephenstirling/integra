@@ -23,6 +23,7 @@ public static class InstalledAppDetector
             DisplayName = string.IsNullOrWhiteSpace(r?.DisplayName) ? entry.Name : r!.DisplayName,
             Publisher = r is null ? (entry.IsThirdParty ? "" : SuitePublisher) : r.Publisher,
             ExeName = r?.ExeName ?? "",
+            ExePaths = r?.ExePaths ?? Array.Empty<string>(),
         };
     }
 
@@ -144,6 +145,8 @@ public static class InstalledAppDetector
         var exe = ExeFromDisplayIcon(program.DisplayIcon);
         if (exe is null && rule.ExeName.Length > 0 && program.InstallLocation is { Length: > 0 } dir)
             exe = Path.Combine(dir.Trim().Trim('"'), rule.ExeName);
+
+        exe ??= rule.ExePaths.Select(PathGlob.FindFile).FirstOrDefault(f => f is not null);
 
         // A version Integra can't compare is left empty so it never claims an update that may not exist.
         var version = VersionUtil.TryParse(program.Version, out _) ? VersionUtil.Clean(program.Version!) : "";

@@ -88,6 +88,8 @@ public sealed class DetectRule
     public string Publisher { get; init; } = "";
     /// <summary>Program file to look for in the install folder when Windows doesn't say which file starts the app.</summary>
     public string ExeName { get; init; } = "";
+    /// <summary>Usual locations of the program file (environment variables and * in folder names allowed), tried when Windows' list doesn't name it.</summary>
+    public string[] ExePaths { get; init; } = Array.Empty<string>();
 }
 
 public enum InstallKind

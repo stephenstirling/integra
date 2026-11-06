@@ -42,7 +42,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Description => Entry.Description;
     public BitmapImage? Icon { get; private set; }
     public BitmapImage? ListIcon { get; private set; }
-    public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly ? "Project website" : "View on GitHub";
+    public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly || Entry.IsWebOnly ? "Website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
     // ----- third-party labelling -----
