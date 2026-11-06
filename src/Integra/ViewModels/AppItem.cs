@@ -80,13 +80,13 @@ public sealed class AppItem : INotifyPropertyChanged
     public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowInstalledAppIconAsync(); } }
 
     /// <summary>
-    /// Once a third-party app is on this PC, shows the icon of its own program file: the app's real logo, read from the
-    /// installed copy rather than shipped with Integra. A logo the person put in the Icons folder still wins.
+    /// Fallback for a third-party app with no logo file: shows the icon of its own program file, read from the installed copy.
     /// </summary>
     private async Task ShowInstalledAppIconAsync()
     {
         if (!Entry.IsThirdParty || _record?.Path is not { Length: > 0 } path || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return;
-        if (File.Exists(Path.Combine(AppPaths.Icons, Entry.Id + ".png"))) return;
+        // A shipped logo is the real brand artwork; the program file's icon is only the fallback (it can be a generic window).
+        if (IconFinder.Find(Entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand")) is not null) return;
         try
         {
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
