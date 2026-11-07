@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Integra.Models;
 using Integra.Services;
 using Microsoft.UI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.UI;
@@ -18,6 +19,7 @@ public sealed class AppItem : INotifyPropertyChanged
     private string _busyText = "";
     private double _progress = -1;
     private string? _actionError;
+    private bool _isSelected;
 
     // Semi-transparent tints read well on both the light and dark theme.
     private static readonly SolidColorBrush Gray = new(Color.FromArgb(0x40, 0x80, 0x80, 0x80));
@@ -25,6 +27,8 @@ public sealed class AppItem : INotifyPropertyChanged
     private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
     private static readonly SolidColorBrush Blue = new(Color.FromArgb(0x40, 0x00, 0x78, 0xD4));
     private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
+    private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0xFF, 0x25, 0x2B, 0x30));
+    private static readonly SolidColorBrush UnselectedRow = new(Colors.Transparent);
 
     public AppItem(CatalogEntry entry)
     {
@@ -74,6 +78,17 @@ public sealed class AppItem : INotifyPropertyChanged
     public string SectionTitle { get; set; } = "";
     public bool HasSectionTitle => SectionTitle.Length > 0;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+
+    /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
+    public bool IsSelected => _isSelected;
+    public Brush RowBackground => _isSelected ? SelectedRow : UnselectedRow;
+    public Visibility SelectionAccentVisibility => _isSelected ? Visibility.Visible : Visibility.Collapsed;
+    public void SetSelected(bool selected)
+    {
+        if (_isSelected == selected) return;
+        _isSelected = selected;
+        Changed();
+    }
 
     // ----- state set by SuiteManager -----
 
@@ -181,6 +196,7 @@ public sealed class AppItem : INotifyPropertyChanged
         { Kind: InstallKind.Msix } r => (r.Path is { Length: > 0 } p ? p : "Windows app package"),
         var r => r.Path ?? "—",
     };
+    public bool CanCopyPath => _record is not null && PathText != "—";
 
     public string BusyLabel => _busy ? _busyText : "";
     public bool ProgressVisible => _busy;
