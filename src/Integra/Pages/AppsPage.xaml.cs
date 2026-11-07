@@ -10,6 +10,7 @@ namespace Integra.Pages;
 public sealed partial class AppsPage : Page
 {
     public SuiteManager Suite => App.Suite;
+    private bool _observingApps;
 
     public AppsPage()
     {
@@ -18,10 +19,23 @@ public sealed partial class AppsPage : Page
 
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!_observingApps)
+        {
+            Suite.Apps.CollectionChanged += Apps_CollectionChanged;
+            _observingApps = true;
+        }
         SelectFirst();
-        // The catalog loads just after the window opens, so the list can still be empty here.
-        Suite.Apps.CollectionChanged += (_, _) => SelectFirst();
     }
+
+    private void Page_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (!_observingApps) return;
+        Suite.Apps.CollectionChanged -= Apps_CollectionChanged;
+        _observingApps = false;
+    }
+
+    private void Apps_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        => SelectFirst();
 
     private void SelectFirst()
     {
