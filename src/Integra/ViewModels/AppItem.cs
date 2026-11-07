@@ -75,7 +75,18 @@ public sealed class AppItem : INotifyPropertyChanged
     }
 
     /// <summary>Set by SuiteManager on the first app of each group in the list; empty on the others.</summary>
-    public string SectionTitle { get; set; } = "";
+    private string _sectionTitle = "";
+    public string SectionTitle
+    {
+        get => _sectionTitle;
+        set
+        {
+            if (_sectionTitle == value) return;
+            _sectionTitle = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SectionTitle)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasSectionTitle)));
+        }
+    }
     public bool HasSectionTitle => SectionTitle.Length > 0;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
 
