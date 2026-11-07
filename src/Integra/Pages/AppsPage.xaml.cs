@@ -3,6 +3,7 @@ using Integra.Services;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Integra.Pages;
 
@@ -28,6 +29,14 @@ public sealed partial class AppsPage : Page
             AppList.SelectedIndex = 0;
     }
 
+    private void AppList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        foreach (var oldItem in e.RemovedItems.OfType<AppItem>())
+            oldItem.SetSelected(false);
+        foreach (var newItem in e.AddedItems.OfType<AppItem>())
+            newItem.SetSelected(true);
+    }
+
     private static AppItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as AppItem;
 
     private async void ListAction_Click(object sender, RoutedEventArgs e)
@@ -37,6 +46,16 @@ public sealed partial class AppsPage : Page
             AppList.SelectedItem = item;
             await Suite.PerformListActionAsync(item);
         }
+    }
+
+    private void CopyPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is not { CanCopyPath: true } item) return;
+
+        var package = new DataPackage();
+        package.SetText(item.PathText);
+        Clipboard.SetContent(package);
+        Clipboard.Flush();
     }
 
     /// <summary>Pick several apps and install them one after another with no setup windows where the app allows it.</summary>
@@ -67,7 +86,7 @@ public sealed partial class AppsPage : Page
         all.Click += (_, _) => { syncing = true; foreach (var b in boxes) b.Box.IsChecked = all.IsChecked; syncing = false; };
         foreach (var b in boxes) b.Box.Click += (_, _) => { if (!syncing) all.IsChecked = boxes.All(x => x.Box.IsChecked == true) ? true : boxes.Any(x => x.Box.IsChecked == true) ? null : false; };
 
-        // Ticking an app that needs another (Vencord needs Discord) ticks the other one too, when it isn't installed.
+        // Ticking an app that needs another (Discord for Vencord) ticks the other one too, when it isn't installed.
         foreach (var (item, box) in boxes)
         {
             if (item.Entry.Tool is not { RequiresApp.Length: > 0 } tool) continue;
