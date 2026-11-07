@@ -5,6 +5,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Integra.ViewModels"
     Loaded="Page_Loaded" Unloaded="Page_Unloaded">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearch_Invoked" />
+        <KeyboardAccelerator Key="Escape" Invoked="ClearSearch_Invoked" />
+    </Page.KeyboardAccelerators>
 
     <Page.Resources>
         <!-- Remove the default ListViewItem padding so the template controls row density. -->
@@ -181,9 +185,9 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid>
+    <Grid x:Name="AppWorkspaceGrid" SizeChanged="AppWorkspaceGrid_SizeChanged">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="440" />
+            <ColumnDefinition x:Name="AppListColumn" Width="440" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
