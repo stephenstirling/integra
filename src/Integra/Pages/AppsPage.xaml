@@ -7,113 +7,198 @@
     Loaded="Page_Loaded">
 
     <Page.Resources>
-        <!-- One row of the app list: icon, name + one-line description, status chip, action button. -->
+        <!-- Compact navigation row: icon, identity, status, publisher marker and independent action. -->
         <DataTemplate x:Key="AppRowTemplate" x:DataType="vm:AppItem">
-            <StackPanel>
-            <TextBlock Text="{x:Bind SectionTitle}" Visibility="{x:Bind HasSectionTitle}" Style="{StaticResource CaptionTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="4,10,0,2" />
-            <Grid ColumnSpacing="12" Padding="4,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Image Grid.Column="0" Source="{x:Bind ListIcon}" Width="40" Height="40" VerticalAlignment="Center" />
+            <StackPanel Spacing="0">
+                <TextBlock Text="{x:Bind SectionTitle}"
+                           Visibility="{x:Bind HasSectionTitle}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Margin="4,12,0,5" />
+                <Border Background="{x:Bind RowBackground, Mode=OneWay}">
+                    <Grid ColumnSpacing="9" Padding="4,7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3" />
+                            <ColumnDefinition Width="38" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
-                        <Border Background="{x:Bind ChipBrush, Mode=OneWay}" CornerRadius="9" Padding="8,1,8,2">
-                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="12" />
-                        </Border>
-                        <Border BorderBrush="{ThemeResource SystemFillColorCautionBrush}" BorderThickness="1" CornerRadius="9" Padding="8,0,8,1"
-                                Visibility="{x:Bind IsThirdParty}">
-                            <TextBlock Text="Third party" FontSize="12" />
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
+                        <Border Grid.Column="0"
+                                Background="{ThemeResource SystemAccentColor}"
+                                CornerRadius="2"
+                                Visibility="{x:Bind SelectionAccentVisibility, Mode=OneWay}" />
 
-                <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="84"
-                        Content="{x:Bind ListActionText, Mode=OneWay}"
-                        IsEnabled="{x:Bind ListActionEnabled, Mode=OneWay}"
-                        Click="ListAction_Click" />
-            </Grid>
+                        <Image Grid.Column="1" Source="{x:Bind ListIcon}" Width="38" Height="38"
+                               VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <Border Grid.Column="3" Background="{x:Bind ChipBrush, Mode=OneWay}"
+                                CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11" />
+                        </Border>
+
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4"
+                                    VerticalAlignment="Center" Visibility="{x:Bind IsThirdParty}">
+                            <Ellipse Width="9" Height="9" Fill="{ThemeResource SystemFillColorCautionBrush}" />
+                            <TextBlock Text="Third party" FontSize="11"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="5" VerticalAlignment="Center" MinWidth="66" Padding="10,5"
+                                Content="{x:Bind ListActionText, Mode=OneWay}"
+                                IsEnabled="{x:Bind ListActionEnabled, Mode=OneWay}"
+                                Click="ListAction_Click" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </DataTemplate>
 
-        <!-- The detail panel for the selected app. -->
+        <!-- Detail view: spacious metadata and actions, while keeping all state in AppItem. -->
         <DataTemplate x:Key="AppDetailTemplate" x:DataType="vm:AppItem">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="18" Padding="32,24,32,24" MaxWidth="640" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="20">
-                        <Image Source="{x:Bind Icon}" Width="96" Height="96" />
-                        <StackPanel VerticalAlignment="Center" Spacing="6">
-                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource TitleTextBlockStyle}" />
-                            <TextBlock Text="{x:Bind Description}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                            <Border Background="{x:Bind ChipBrush, Mode=OneWay}" CornerRadius="9" Padding="8,1,8,2" HorizontalAlignment="Left">
-                                <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="12" />
-                            </Border>
+                <StackPanel Spacing="0" Padding="36,32,36,28" MaxWidth="900" HorizontalAlignment="Stretch">
+                    <Grid ColumnSpacing="22" Padding="0,0,0,26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="84" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image Source="{x:Bind Icon}" Width="84" Height="84" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource TitleTextBlockStyle}"
+                                           VerticalAlignment="Center" />
+                                <Border Background="{x:Bind ChipBrush, Mode=OneWay}" CornerRadius="12"
+                                        Padding="10,3" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="12" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind Description}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
 
-                    <InfoBar Severity="Warning" IsOpen="{x:Bind IsThirdParty}" IsClosable="False"
-                             Title="Third-party app" Message="{x:Bind ThirdPartyNotice}" />
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            Margin="0,0,0,26" />
 
-                    <Grid RowSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="Installed version" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind InstalledVersionText, Mode=OneWay}" IsTextSelectionEnabled="True" />
+                    <Grid ColumnSpacing="16" RowSpacing="18" Margin="0,0,0,26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="145" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="1" Text="Latest version" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Row="0" Text="Installed version"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind InstalledVersionText, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True" />
+
+                        <TextBlock Grid.Row="1" Text="Latest version"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="12">
                             <TextBlock Text="{x:Bind LatestVersionText, Mode=OneWay}" IsTextSelectionEnabled="True" />
-                            <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="Release notes" Padding="0" VerticalAlignment="Center"
+                            <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="Release notes"
+                                             Padding="0" VerticalAlignment="Center"
                                              Visibility="{x:Bind UpdateAvailable, Mode=OneWay}" />
                         </StackPanel>
 
-                        <TextBlock Grid.Row="2" Text="Path" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind PathText, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock Grid.Row="2" Text="Path"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Grid Grid.Row="2" Grid.Column="1" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind PathText, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" IsTextSelectionEnabled="True"
+                                       ToolTipService.ToolTip="{x:Bind PathText, Mode=OneWay}" />
+                            <Button Grid.Column="1" Content="Copy" MinWidth="76" Padding="10,5"
+                                    IsEnabled="{x:Bind CanCopyPath, Mode=OneWay}"
+                                    Click="CopyPath_Click" />
+                        </Grid>
                     </Grid>
 
-                    <TextBlock Text="{x:Bind DetectedNote, Mode=OneWay}" Visibility="{x:Bind IsDetected, Mode=OneWay}"
-                               TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <InfoBar Severity="Informational" IsOpen="{x:Bind IsDetected, Mode=OneWay}"
+                             IsClosable="False" Title="Installed outside Integra"
+                             Message="{x:Bind DetectedNote, Mode=OneWay}" Margin="0,0,0,14" />
 
-                    <StackPanel Spacing="6" Visibility="{x:Bind ProgressVisible, Mode=OneWay}">
+                    <InfoBar Severity="Warning" IsOpen="{x:Bind IsThirdParty}" IsClosable="False"
+                             Title="Third-party app" Message="{x:Bind ThirdPartyNotice}"
+                             Margin="0,0,0,14" />
+
+                    <StackPanel Spacing="7" Visibility="{x:Bind ProgressVisible, Mode=OneWay}"
+                                Margin="0,0,0,14">
                         <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" />
-                        <ProgressBar IsIndeterminate="{x:Bind ProgressIndeterminate, Mode=OneWay}" Value="{x:Bind ProgressPercent, Mode=OneWay}" Maximum="100" />
+                        <ProgressBar IsIndeterminate="{x:Bind ProgressIndeterminate, Mode=OneWay}"
+                                     Value="{x:Bind ProgressPercent, Mode=OneWay}" Maximum="100" />
                     </StackPanel>
 
                     <InfoBar Severity="Error" IsOpen="{x:Bind HasError, Mode=OneWay}" IsClosable="False"
-                             Title="That didn't work" Message="{x:Bind ErrorText, Mode=OneWay}" />
+                             Title="That didn't work" Message="{x:Bind ErrorText, Mode=OneWay}"
+                             Margin="0,0,0,14" />
 
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button Content="Open" IsEnabled="{x:Bind CanOpen, Mode=OneWay}" Click="Open_Click" />
-                        <Button Content="{x:Bind PrimaryText, Mode=OneWay}" IsEnabled="{x:Bind CanPrimary, Mode=OneWay}"
-                                Style="{StaticResource AccentButtonStyle}" Click="Primary_Click" />
-                        <Button Content="Uninstall" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}" Click="Uninstall_Click" />
-                        <Button Content="Set as default…" Visibility="{x:Bind CanSetDefault, Mode=OneWay}" Click="SetDefault_Click"
-                                ToolTipService.ToolTip="{x:Bind SetDefaultTip}" />
+                        <Button Content="Open" IsEnabled="{x:Bind CanOpen, Mode=OneWay}"
+                                Style="{StaticResource AccentButtonStyle}" Click="Open_Click" />
+                        <Button Content="{x:Bind PrimaryText, Mode=OneWay}"
+                                IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Primary_Click" />
+                        <Button Content="Uninstall" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}"
+                                Click="Uninstall_Click" />
+                        <Button Content="Set as default…" Visibility="{x:Bind CanSetDefault, Mode=OneWay}"
+                                Click="SetDefault_Click" ToolTipService.ToolTip="{x:Bind SetDefaultTip}" />
                     </StackPanel>
 
-                    <HyperlinkButton NavigateUri="{x:Bind RepoUri}" Content="{x:Bind ProjectLinkText}" Padding="0" />
+                    <HyperlinkButton NavigateUri="{x:Bind RepoUri}" Content="{x:Bind ProjectLinkText}"
+                                     Padding="0" HorizontalAlignment="Left" Margin="0,42,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="440" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="440" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
         <Grid Grid.Column="0">
-            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-            <Button Grid.Row="0" Content="Install several…" Margin="16,12,16,0" Click="InstallSeveral_Click"
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Button Grid.Row="0" Content="Install several…" Margin="16,12,16,2"
+                    Click="InstallSeveral_Click" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Install several apps at once" />
-            <ListView x:Name="AppList"
-                      Grid.Row="1"
+
+            <ListView x:Name="AppList" Grid.Row="1"
                       ItemsSource="{x:Bind Suite.Apps}"
                       ItemTemplate="{StaticResource AppRowTemplate}"
                       SelectionMode="Single"
-                      Padding="12,8,12,12"
+                      SelectionChanged="AppList_SelectionChanged"
+                      Padding="12,2,12,12"
                       AutomationProperties.Name="Apps" />
         </Grid>
 
-        <Border Grid.Column="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+        <Border Grid.Column="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1,0,0,0">
             <ContentControl x:Name="Detail"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
                             Content="{x:Bind AppList.SelectedItem, Mode=OneWay}"
                             ContentTemplate="{StaticResource AppDetailTemplate}" />
         </Border>
