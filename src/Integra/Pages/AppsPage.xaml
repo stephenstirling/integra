@@ -27,7 +27,7 @@
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0"
-                                Background="{ThemeResource SystemAccentColor}"
+                                Background="#FFFF851B"
                                 CornerRadius="2"
                                 Visibility="{x:Bind SelectionAccentVisibility, Mode=OneWay}" />
 
