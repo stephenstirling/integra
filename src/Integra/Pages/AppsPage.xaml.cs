@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Integra.Models;
 using Integra.Services;
 using Integra.ViewModels;
@@ -10,7 +12,10 @@ namespace Integra.Pages;
 public sealed partial class AppsPage : Page
 {
     public SuiteManager Suite => App.Suite;
+    public ObservableCollection<AppItem> VisibleApps { get; } = new();
+    private readonly HashSet<AppItem> _observedItems = new();
     private bool _observingApps;
+    private bool _refreshing;
 
     public AppsPage()
     {
@@ -24,7 +29,8 @@ public sealed partial class AppsPage : Page
             Suite.Apps.CollectionChanged += Apps_CollectionChanged;
             _observingApps = true;
         }
-        SelectFirst();
+        SyncItemSubscriptions();
+        RefreshVisibleApps();
     }
 
     private void Page_Unloaded(object sender, RoutedEventArgs e)
@@ -32,15 +38,82 @@ public sealed partial class AppsPage : Page
         if (!_observingApps) return;
         Suite.Apps.CollectionChanged -= Apps_CollectionChanged;
         _observingApps = false;
+        foreach (var item in _observedItems)
+            item.PropertyChanged -= AppItem_PropertyChanged;
+        _observedItems.Clear();
     }
 
     private void Apps_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-        => SelectFirst();
-
-    private void SelectFirst()
     {
-        if (AppList.SelectedItem is null && Suite.Apps.Count > 0)
-            AppList.SelectedIndex = 0;
+        SyncItemSubscriptions();
+        RefreshVisibleApps();
+    }
+
+    private void SyncItemSubscriptions()
+    {
+        var current = Suite.Apps.ToHashSet();
+        foreach (var removed in _observedItems.Except(current).ToList())
+        {
+            removed.PropertyChanged -= AppItem_PropertyChanged;
+            _observedItems.Remove(removed);
+        }
+        foreach (var added in current.Except(_observedItems))
+        {
+            added.PropertyChanged += AppItem_PropertyChanged;
+            _observedItems.Add(added);
+        }
+    }
+
+    private void AppItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_refreshing || e.PropertyName is nameof(AppItem.SectionTitle) or nameof(AppItem.HasSectionTitle))
+            return;
+        RefreshVisibleApps();
+    }
+
+    private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            RefreshVisibleApps();
+    }
+
+    private void FilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) RefreshVisibleApps();
+    }
+
+    private void RefreshVisibleApps()
+    {
+        if (_refreshing) return;
+        _refreshing = true;
+        try
+        {
+            var selectedId = (AppList.SelectedItem as AppItem)?.Id;
+            var filter = (AppFilter)Math.Max(0, FilterBox.SelectedIndex);
+            var query = SearchBox.Text ?? "";
+            var matches = Suite.Apps.Where(item => AppCatalogFilter.Matches(
+                query, filter, item.Name, item.Description, item.PublisherText,
+                item.IsThirdParty, item.Record is not null, item.UpdateAvailable)).ToList();
+
+            var firstSuite = matches.FirstOrDefault(a => !a.IsThirdParty);
+            var firstThirdParty = matches.FirstOrDefault(a => a.IsThirdParty);
+            foreach (var item in matches)
+                item.SectionTitle = ReferenceEquals(item, firstSuite) && matches.Any(a => a.IsThirdParty)
+                    ? "Stephen Stirling's apps"
+                    : ReferenceEquals(item, firstThirdParty)
+                        ? "Third-party apps (not made by Integra's author)"
+                        : "";
+
+            VisibleApps.Clear();
+            foreach (var item in matches) VisibleApps.Add(item);
+
+            ResultCount.Text = matches.Count == 1 ? "1 app" : $"{matches.Count} apps";
+            EmptyResults.Visibility = matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            var selection = matches.FirstOrDefault(a => a.Id == selectedId) ?? matches.FirstOrDefault();
+            AppList.SelectedItem = selection;
+        }
+        finally { _refreshing = false; }
     }
 
     private void AppList_SelectionChanged(object sender, SelectionChangedEventArgs e)
