@@ -27,7 +27,7 @@ public sealed class AppItem : INotifyPropertyChanged
     private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
     private static readonly SolidColorBrush Blue = new(Color.FromArgb(0x40, 0x00, 0x78, 0xD4));
     private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
-    private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0xFF, 0x25, 0x2B, 0x30));
+    private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0x24, 0x80, 0x80, 0x80));
     private static readonly SolidColorBrush UnselectedRow = new(Colors.Transparent);
 
     public AppItem(CatalogEntry entry)
