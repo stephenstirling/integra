@@ -41,7 +41,7 @@ The list-row button is Install, Update, or Open depending on state. The detail p
 Open-source apps from other publishers live in the same catalog with `"source": "thirdParty"` (see [third-party-apps.md](third-party-apps.md)). The delimitation is deliberate and repeated at every point where one could be mistaken for a suite app:
 
 - Apps page: a separate group heading, a **Third party** badge on the row, a warning bar at the top of the details (publisher, licence, repository, "not reviewed or supported by Integra").
-- Install: a confirmation dialog the first time, with the download size.
+- Install: starts straight away; the third-party notice stays on the detail page.
 - Updates page: "Third-party app by <publisher>" under the name.
 - Never part of automatic updates, even when that setting is on.
 - Settings > Show third-party apps (default on) hides the group and stops checking those repositories.

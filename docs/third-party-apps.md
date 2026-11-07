@@ -21,7 +21,7 @@ Integra's catalog (`src/Integra/Assets/catalog.json`) can list open-source apps 
 
 | Field | Meaning |
 |---|---|
-| `source` | `"thirdParty"` turns on the labelling, the install confirmation and the no-automatic-updates rule. Omit it (or use `"suite"`) for the four suite apps. |
+| `source` | `"thirdParty"` turns on the labelling and the no-automatic-updates rule. Omit it (or use `"suite"`) for the four suite apps. |
 | `publisher` | Who makes the app. Shown to the person before they install. |
 | `license` | The licence as the project states it. |
 | `tagPrefix` | For repositories whose tags aren't plain versions or that publish several products. Only releases whose tag starts with this text count, and the rest of the tag is the version (`artcraft-v0.32.0` is version 0.32.0). |

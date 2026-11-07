@@ -35,33 +35,8 @@ public sealed partial class AppsPage : Page
         if (ItemOf(sender) is { } item)
         {
             AppList.SelectedItem = item;
-            if (!await ConfirmFirstThirdPartyInstallAsync(item)) return;
             await Suite.PerformListActionAsync(item);
         }
-    }
-
-    /// <summary>A third-party app is installed only after the person has read who made it and where it comes from.</summary>
-    private async Task<bool> ConfirmFirstThirdPartyInstallAsync(AppItem item)
-    {
-        if (!item.IsThirdParty || item.Record is not null || item.Entry.IsWebOnly) return true;
-
-        var size = InstallerService.PickAsset(item.Latest ?? new ReleaseInfo(), item.Entry.PreferExtension)?.Size ?? 0;
-        var sizeText = size > 0 ? $"The download is about {size / 1_000_000} MB. " : "";
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = $"Install {item.Name}? It is a third-party app",
-            Content = new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 460,
-                Text = item.ThirdPartyNotice + "\n\n" + sizeText + "Only install software you trust.",
-            },
-            PrimaryButtonText = "Install",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     /// <summary>Pick several apps and install them one after another with no setup windows where the app allows it.</summary>
@@ -142,7 +117,6 @@ public sealed partial class AppsPage : Page
     private async void Primary_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;
-        if (!await ConfirmFirstThirdPartyInstallAsync(item)) return;
         await Suite.InstallOrUpdateAsync(item);
     }
 
