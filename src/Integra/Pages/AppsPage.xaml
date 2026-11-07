@@ -4,9 +4,19 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Integra.ViewModels"
-    Loaded="Page_Loaded">
+    Loaded="Page_Loaded" Unloaded="Page_Unloaded">
 
     <Page.Resources>
+        <!-- Remove the default ListViewItem padding so the template controls row density. -->
+        <Style x:Key="CompactAppListItemStyle" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
         <!-- Compact navigation row: icon, identity, status, publisher marker and independent action. -->
         <DataTemplate x:Key="AppRowTemplate" x:DataType="vm:AppItem">
             <StackPanel Spacing="0">
@@ -57,7 +67,9 @@
                         <Button Grid.Column="5" VerticalAlignment="Center" MinWidth="66" Padding="10,5"
                                 Content="{x:Bind ListActionText, Mode=OneWay}"
                                 IsEnabled="{x:Bind ListActionEnabled, Mode=OneWay}"
-                                Click="ListAction_Click" />
+                                Click="ListAction_Click"
+                                AutomationProperties.Name="{x:Bind ListActionAutomationName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ListActionAutomationName, Mode=OneWay}" />
                     </Grid>
                 </Border>
             </StackPanel>
@@ -189,6 +201,7 @@
                       ItemsSource="{x:Bind Suite.Apps}"
                       ItemTemplate="{StaticResource AppRowTemplate}"
                       SelectionMode="Single"
+                      ItemContainerStyle="{StaticResource CompactAppListItemStyle}"
                       SelectionChanged="AppList_SelectionChanged"
                       Padding="12,2,12,12"
                       AutomationProperties.Name="Apps" />

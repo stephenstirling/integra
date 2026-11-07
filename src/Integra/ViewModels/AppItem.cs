@@ -216,6 +216,7 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>The single button on a list row: Install, Update, or Open.</summary>
     public string ListActionText => _record is null ? (Entry.IsWebOnly ? "Get" : "Install") : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
     public bool ListActionEnabled => !_busy && (_record is null ? (Entry.IsWebOnly || _check != CheckState.NoRelease) : UpdateAvailable || CanOpen || _record.Kind == InstallKind.Tool);
+    public string ListActionAutomationName => $"{ListActionText} {Name}";
 
     public string UpdateSummary => _record is null || _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
 
