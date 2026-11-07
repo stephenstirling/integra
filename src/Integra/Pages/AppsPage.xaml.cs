@@ -34,7 +34,6 @@ public sealed partial class AppsPage : Page
     private void FocusSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         SearchBox.Focus(FocusState.Keyboard);
-        SearchBox.SelectAll();
         args.Handled = true;
     }
 
