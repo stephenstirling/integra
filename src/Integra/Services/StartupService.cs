@@ -4,12 +4,12 @@ using Microsoft.Win32;
 namespace Integra.Services;
 
 /// <summary>Manages the current user's Windows logon entry. No elevation or background service is required.</summary>
-[SupportedOSPlatform("windows")]
 public static class StartupService
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "Integra";
 
+    [SupportedOSPlatform("windows")]
     public static void Apply(bool enabled, bool startMinimized)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true)
@@ -28,4 +28,7 @@ public static class StartupService
         var command = $"\"{executable}\"{(startMinimized ? " --minimized" : "")}";
         key.SetValue(ValueName, command, RegistryValueKind.String);
     }
+
+    public static string BuildCommand(string executable, bool startMinimized) =>
+        $"\\\"{executable}\\\"{(startMinimized ? " --minimized" : "")}";
 }
