@@ -236,7 +236,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public bool CanUninstall => !_busy && _record is not null;
     /// <summary>A missing portable executable can be repaired by safely downloading and reinstalling its latest release.</summary>
     public bool CanRepairInstallation => !_busy &&
-        _record is { Kind: InstallKind.Portable, Path: { Length: > 0 } path } && !File.Exists(path);
+        _record is { Kind: InstallKind.Portable } && (_record.Path is null || !File.Exists(_record.Path));
 
     /// <summary>Install or Update button in the detail panel.</summary>
     public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install") : "Up to date";
