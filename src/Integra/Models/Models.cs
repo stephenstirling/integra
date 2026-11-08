@@ -178,6 +178,12 @@ public sealed class AppSettings
     public int CheckIntervalHours { get; set; } = 24;
     /// <summary>False hides the third-party section and skips checking those repositories.</summary>
     public bool ShowThirdParty { get; set; } = true;
+    /// <summary>App id to exact release version the person chose to skip.</summary>
+    public Dictionary<string, string> SkippedUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>App id to exact release version the person deferred.</summary>
+    public Dictionary<string, string> DeferredUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>When a deferred release should become visible again.</summary>
+    public Dictionary<string, DateTimeOffset> DeferredUpdatesUntilUtc { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public DateTimeOffset? LastCheckedUtc { get; set; }
 }
 
