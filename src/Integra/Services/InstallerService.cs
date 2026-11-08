@@ -293,7 +293,7 @@ public sealed class InstallerService
 
         stage($"Closing {entry.Name}…");
         if (!await AppStopper.StopAsync(record.Path, record.StopCommand, ct).ConfigureAwait(false))
-            throw new UserFacingException($"Close {entry.Name} first, then try again.");
+            throw new UserFacingException($"{entry.Name} is still running, possibly in the background or the tray with no window. End it in Task Manager (Details tab, {exeName}), then try again.");
     }
 
     private static string? FindNamedExe(string folder, string exeName) =>
