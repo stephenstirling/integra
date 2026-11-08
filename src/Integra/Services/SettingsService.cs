@@ -11,6 +11,9 @@ public sealed class SettingsService
         _settings = JsonFile.Load(AppPaths.SettingsFile, () => new AppSettings());
         if (_settings.CheckIntervalHours != 12 && _settings.CheckIntervalHours != 24)
             _settings.CheckIntervalHours = 24;
+        _settings.SkippedUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
+        _settings.DeferredUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
+        _settings.DeferredUpdatesUntilUtc ??= new(StringComparer.OrdinalIgnoreCase);
     }
 
     public AppSettings Current => _settings;

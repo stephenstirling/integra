@@ -248,6 +248,12 @@ public sealed partial class AppsPage : Page
         await Suite.InstallOrUpdateAsync(item);
     }
 
+    private async void RepairInstallation_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+            await Suite.RepairInstallationAsync(item);
+    }
+
     private async void Uninstall_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;

@@ -89,6 +89,21 @@ public sealed class AppItem : INotifyPropertyChanged
     }
     public bool HasSectionTitle => SectionTitle.Length > 0;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+    public string ReleaseNotesText => string.IsNullOrWhiteSpace(_latest?.Body)
+        ? "No release notes were published for this version."
+        : _latest.Body.Trim();
+    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(_latest?.Body);
+    private string _suppressionLabel = "";
+    public string SuppressionLabel
+    {
+        get => _suppressionLabel;
+        set
+        {
+            if (_suppressionLabel == value) return;
+            _suppressionLabel = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SuppressionLabel)));
+        }
+    }
 
     /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
     public bool IsSelected => _isSelected;
@@ -219,6 +234,9 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public bool CanOpen => !_busy && _record is not null && InstallerService.CanOpen(_record);
     public bool CanUninstall => !_busy && _record is not null;
+    /// <summary>A missing portable executable can be repaired by safely downloading and reinstalling its latest release.</summary>
+    public bool CanRepairInstallation => !_busy &&
+        _record is { Kind: InstallKind.Portable } && (_record.Path is null || !File.Exists(_record.Path));
 
     /// <summary>Install or Update button in the detail panel.</summary>
     public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install") : "Up to date";

@@ -14,6 +14,11 @@
                     <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="View release on GitHub"
+                                     Padding="0" HorizontalAlignment="Left" />
+                    <TextBlock Text="{x:Bind ReleaseNotesText, Mode=OneWay}" TextWrapping="Wrap"
+                               MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Visibility="{x:Bind HasReleaseNotes, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Visibility="{x:Bind IsBusy, Mode=OneWay}" />
                     <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ProgressPercent, Mode=OneWay}"
@@ -22,20 +27,27 @@
                     <TextBlock Text="{x:Bind ErrorText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
                 </StackPanel>
-                <Button Grid.Column="2" Content="Update" MinWidth="84" VerticalAlignment="Center"
-                        IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
+                    <Button Content="Update" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
+                    <Button Content="Later (7 days)" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
+                    <Button Content="Skip version" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
     <Grid Padding="32,24,32,16" RowSpacing="12" MaxWidth="900" HorizontalAlignment="Left"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+        <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="2">
                 <TextBlock Text="Updates" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock Text="{x:Bind Suite.LastCheckedText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
-            <Button Grid.Column="1" Content="Check now" IsEnabled="{x:Bind Suite.CanCheck, Mode=OneWay}" Click="CheckNow_Click" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Content="{x:Bind Suite.UpdateAllText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAll, Mode=OneWay}"
+            <Button Grid.Column="1" Content="Copy diagnostics" Click="CopyDiagnostics_Click" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="Check now" IsEnabled="{x:Bind Suite.CanCheck, Mode=OneWay}" Click="CheckNow_Click" VerticalAlignment="Center" />
+            <Button Grid.Column="3" Content="{x:Bind Suite.UpdateAllText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAll, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}" Click="UpdateAll_Click" VerticalAlignment="Center" />
         </Grid>
 
@@ -53,11 +65,36 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Grid.Row="2">
-            <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"
-                      SelectionMode="None" AutomationProperties.Name="Apps with updates" />
-            <TextBlock Text="Everything is up to date." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" VerticalAlignment="Top" />
-        </Grid>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+                <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"
+                          SelectionMode="None" AutomationProperties.Name="Apps with updates" />
+                <TextBlock Text="Everything is up to date." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" />
+                <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasSuppressedUpdates, Mode=OneWay}">
+                    <TextBlock Text="Deferred or skipped updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ListView ItemsSource="{x:Bind Suite.SuppressedUpdates}" SelectionMode="None"
+                              AutomationProperties.Name="Deferred or skipped updates">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AppItem">
+                                <Grid ColumnSpacing="12" Padding="4,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind SuppressionLabel, Mode=OneWay}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Restore" Click="Restore_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>
