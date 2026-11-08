@@ -591,10 +591,23 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private void RebuildHistory()
     {
         var entries = Apps
-            .Where(a => a.Record is { Kind: InstallKind.Portable })
-            .SelectMany(a => a.Record!.History
-                .Where(h => !string.IsNullOrWhiteSpace(h.SignerThumbprint) && File.Exists(h.Path))
-                .Select(h => new VersionHistoryItem(a, h)))
+            .Where(a => a.Record is not null)
+            .SelectMany(a =>
+            {
+                var record = a.Record!;
+                var current = new InstallHistoryEntry
+                {
+                    Version = record.Version, Path = record.Path ?? "", ExeName = record.ExeName ?? "",
+                    AssetName = record.AssetName, StopCommand = record.StopCommand,
+                    SignerThumbprint = record.SignerThumbprint ?? "", InstalledAt = record.InstalledAt,
+                };
+                var rows = new List<VersionHistoryItem> { new(a, current, isCurrent: true) };
+                if (record.Kind == InstallKind.Portable)
+                    rows.AddRange(record.History
+                        .Where(h => !string.IsNullOrWhiteSpace(h.SignerThumbprint) && File.Exists(h.Path))
+                        .Select(h => new VersionHistoryItem(a, h)));
+                return rows;
+            })
             .ToList();
         HistoryItems.Clear();
         foreach (var entry in entries) HistoryItems.Add(entry);
