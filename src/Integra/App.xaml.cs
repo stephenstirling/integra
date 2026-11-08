@@ -18,12 +18,13 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Activate();
 
         // Only the Windows logon shortcut supplies this switch; normal launches remain visible.
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
-            ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow), 6); // SW_MINIMIZE
+            ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(window), 6); // SW_MINIMIZE
     }
 
     [DllImport("user32.dll")]
