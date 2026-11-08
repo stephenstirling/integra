@@ -243,6 +243,7 @@ public static class GitHubReleaseClient
             {
                 var buffer = new byte[81920];
                 long done = 0;
+                var lastPercent = -1;
                 int read;
                 while (true)
                 {
@@ -255,7 +256,12 @@ public static class GitHubReleaseClient
                     await output.WriteAsync(buffer.AsMemory(0, read), timeout.Token).ConfigureAwait(false);
                     sha.TransformBlock(buffer, 0, read, null, 0);
                     done += read;
-                    if (total > 0) progress?.Report(Math.Min(1.0, (double)done / total));
+                    // Each report redraws the whole details pane, so only a whole-percent change is worth sending.
+                    if (total > 0)
+                    {
+                        var percent = (int)Math.Min(100, done * 100 / total);
+                        if (percent != lastPercent) { lastPercent = percent; progress?.Report(percent / 100.0); }
+                    }
                 }
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             }
