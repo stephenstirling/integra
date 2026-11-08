@@ -30,5 +30,5 @@ public static class StartupService
     }
 
     public static string BuildCommand(string executable, bool startMinimized) =>
-        $"\\\"{executable}\\\"{(startMinimized ? " --minimized" : "")}";
+        $"\"{executable}\"{(startMinimized ? " --minimized" : "")}";
 }
