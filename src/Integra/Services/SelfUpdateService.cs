@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Integra.Models;
 
 namespace Integra.Services;
@@ -22,9 +21,7 @@ public sealed class SelfUpdateService
         if (release is null || !VersionUtil.IsNewer(release.Version, AppInfo.Version))
             return null;
 
-        var expectedName = $"Integra-{release.Version}-win-x64-setup.exe";
-        var installer = release.Assets.FirstOrDefault(a =>
-            a.Name.Equals(expectedName, StringComparison.OrdinalIgnoreCase));
+        var installer = FindInstallerAsset(release);
 
         if (installer is null)
             throw new UserFacingException($"Integra {release.Version} is published, but its Windows x64 installer is missing from the GitHub release.");
@@ -43,6 +40,13 @@ public sealed class SelfUpdateService
         var path = Path.Combine(AppPaths.Downloads, update.Installer.Name);
         await GitHubReleaseClient.DownloadAsync(update.Installer, path, progress, ct).ConfigureAwait(false);
         return path;
+    }
+
+    public static ReleaseAsset? FindInstallerAsset(ReleaseInfo release)
+    {
+        var expectedName = $"Integra-{release.Version}-win-x64-setup.exe";
+        return release.Assets.FirstOrDefault(a =>
+            a.Name.Equals(expectedName, StringComparison.OrdinalIgnoreCase));
     }
 
     public static bool IsNewerVersion(string? latest, string? installed) =>
