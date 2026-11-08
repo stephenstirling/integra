@@ -22,6 +22,10 @@ public sealed partial class SettingsPage : Page
         AutoSwitch.IsOn = s.AutoUpdate;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
         ThirdPartySwitch.IsOn = s.ShowThirdParty;
+        StartupSwitch.IsOn = s.StartWithWindows;
+        MinimizedSwitch.IsOn = s.StartMinimized;
+        try { StartupService.Apply(s.StartWithWindows, s.StartMinimized); StartupStatus.Text = ""; }
+        catch (Exception ex) { StartupStatus.Text = ex.Message; }
         ShowTokenState();
         VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © Stephen Stirling";
         _loading = false;
@@ -65,6 +69,35 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         var on = AutoSwitch.IsOn;
         App.Suite.Settings.Update(s => s.AutoUpdate = on);
+    }
+
+    private void StartupSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var enabled = StartupSwitch.IsOn;
+        App.Suite.Settings.Update(s => s.StartWithWindows = enabled);
+        ApplyStartupSettings();
+    }
+
+    private void MinimizedSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var minimized = MinimizedSwitch.IsOn;
+        App.Suite.Settings.Update(s => s.StartMinimized = minimized);
+        ApplyStartupSettings();
+    }
+
+    private void ApplyStartupSettings()
+    {
+        var settings = App.Suite.Settings.Current;
+        try
+        {
+            StartupService.Apply(settings.StartWithWindows, settings.StartMinimized);
+            StartupStatus.Text = settings.StartWithWindows
+                ? settings.StartMinimized ? "Integra will start minimized when you sign in." : "Integra will open normally when you sign in."
+                : "Integra won't start automatically with Windows.";
+        }
+        catch (Exception ex) { StartupStatus.Text = "Couldn't update Windows startup: " + ex.Message; }
     }
 
     private void ThirdPartySwitch_Toggled(object sender, RoutedEventArgs e)
