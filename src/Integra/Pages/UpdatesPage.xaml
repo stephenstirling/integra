@@ -16,6 +16,9 @@
                     <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Visibility="{x:Bind IsBusy, Mode=OneWay}" />
+                    <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ProgressPercent, Mode=OneWay}"
+                                 IsIndeterminate="{x:Bind ProgressIndeterminate, Mode=OneWay}"
+                                 Visibility="{x:Bind ProgressVisible, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind ErrorText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
                 </StackPanel>
@@ -40,6 +43,14 @@
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Suite.IsChecking, Mode=OneWay}" />
             <InfoBar Severity="Warning" IsOpen="{x:Bind Suite.HasCheckMessage, Mode=OneWay}" IsClosable="False"
                      Title="Couldn't check everything" Message="{x:Bind Suite.CheckMessage, Mode=OneWay}" />
+            <Button Content="Retry failed checks" HorizontalAlignment="Left"
+                    IsEnabled="{x:Bind Suite.CanRetryFailedChecks, Mode=OneWay}"
+                    Visibility="{x:Bind Suite.HasCheckMessage, Mode=OneWay}" Click="RetryFailedChecks_Click" />
+            <StackPanel Spacing="4" Visibility="{x:Bind Suite.HasUpdateBatchMessage, Mode=OneWay}">
+                <TextBlock Text="{x:Bind Suite.UpdateBatchText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Suite.UpdateBatchPercent, Mode=OneWay}"
+                             Visibility="{x:Bind Suite.IsUpdatingAll, Mode=OneWay}" />
+            </StackPanel>
         </StackPanel>
 
         <Grid Grid.Row="2">
