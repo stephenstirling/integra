@@ -52,6 +52,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public string FailedCheckNames => string.Join(", ", Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name));
     public bool IsUpdatingAll => _updatingAll;
     public string UpdateBatchText => _updatingAll ? $"Updating {_batchCurrent} of {_batchTotal}: {_currentBatchName}" : _updateBatchMessage ?? "";
+    public double UpdateBatchPercent => _batchTotal == 0 ? 0 : (double)_batchCurrent / _batchTotal * 100;
     public bool HasUpdateBatchMessage => _updatingAll || _updateBatchMessage is not null;
 
     public string LastCheckedText
