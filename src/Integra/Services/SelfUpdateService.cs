@@ -1,0 +1,56 @@
+using Integra.Models;
+
+namespace Integra.Services;
+
+/// <summary>Checks and stages updates for Integra itself using its public GitHub Releases.</summary>
+public sealed class SelfUpdateService
+{
+    private static readonly CatalogEntry Repository = new()
+    {
+        Id = "integra",
+        Name = AppInfo.Name,
+        Owner = "stephenstirling",
+        Repo = "integra",
+        Source = "suite",
+        Provider = "github",
+    };
+
+    public async Task<IntegraUpdate?> CheckAsync(CancellationToken ct = default)
+    {
+        var release = await GitHubReleaseClient.GetLatestAsync(Repository, ct).ConfigureAwait(false);
+        if (release is null || !VersionUtil.IsNewer(release.Version, AppInfo.Version))
+            return null;
+
+        var installer = FindInstallerAsset(release);
+
+        if (installer is null)
+            throw new UserFacingException($"Integra {release.Version} is published, but its Windows x64 installer is missing from the GitHub release.");
+
+        if (string.IsNullOrWhiteSpace(installer.Sha256) || installer.Sha256.Length != 64 ||
+            !installer.Sha256.All(Uri.IsHexDigit))
+            throw new UserFacingException($"Integra {release.Version}'s installer has no valid SHA-256 digest from GitHub. The update was not offered.");
+
+        return new IntegraUpdate(release, installer);
+    }
+
+    /// <summary>Downloads and verifies the installer. The caller asks for confirmation before launching it.</summary>
+    public async Task<string> DownloadInstallerAsync(IntegraUpdate update, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(AppPaths.Downloads);
+        var path = Path.Combine(AppPaths.Downloads, update.Installer.Name);
+        await GitHubReleaseClient.DownloadAsync(update.Installer, path, progress, ct).ConfigureAwait(false);
+        return path;
+    }
+
+    public static ReleaseAsset? FindInstallerAsset(ReleaseInfo release)
+    {
+        var expectedName = $"Integra-{release.Version}-win-x64-setup.exe";
+        return release.Assets.FirstOrDefault(a =>
+            a.Name.Equals(expectedName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsNewerVersion(string? latest, string? installed) =>
+        VersionUtil.IsNewer(latest, installed);
+}
+
+public sealed record IntegraUpdate(ReleaseInfo Release, ReleaseAsset Installer);
