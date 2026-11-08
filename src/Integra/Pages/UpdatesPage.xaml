@@ -30,8 +30,10 @@
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
                     <Button Content="Update" MinWidth="84"
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
-                    <Button Content="Later (7 days)" MinWidth="84" Click="Defer_Click" />
-                    <Button Content="Skip version" MinWidth="84" Click="Skip_Click" />
+                    <Button Content="Later (7 days)" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
+                    <Button Content="Skip version" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
