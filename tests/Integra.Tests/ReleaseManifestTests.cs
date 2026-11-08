@@ -50,7 +50,7 @@ public class ReleaseManifestTests
 
         var error = Assert.Throws<UserFacingException>(act);
         if (missing == "manifest")
-            Assert.Contains("manifest is empty", error.Message);
+            Assert.Contains("integra-app.json is empty", error.Message);
         else
             Assert.Contains("release information is incomplete", error.Message);
     }
