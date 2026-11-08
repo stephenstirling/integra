@@ -113,7 +113,7 @@
                                         <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="Roll back" Click="Rollback_Click"
+                                    <Button Grid.Column="1" Content="{x:Bind ActionText}" Click="Rollback_Click"
                                             IsEnabled="{x:Bind CanRollback}" />
                                 </Grid>
                             </DataTemplate>
