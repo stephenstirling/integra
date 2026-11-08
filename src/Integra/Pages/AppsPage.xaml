@@ -172,7 +172,7 @@
                                 Style="{StaticResource AccentButtonStyle}" Click="Open_Click" />
                         <Button Content="{x:Bind PrimaryText, Mode=OneWay}"
                                 IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Primary_Click" />
-                        <Button Content="Uninstall" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}"
+                        <Button Content="{x:Bind UninstallText, Mode=OneWay}" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}"
                                 Click="Uninstall_Click" />
                         <Button Content="Repair installation" Visibility="{x:Bind CanRepairInstallation, Mode=OneWay}"
                                 Click="RepairInstallation_Click" />
