@@ -87,11 +87,11 @@ public sealed partial class MainWindow : Window
             Process.Start(new ProcessStartInfo
             {
                 FileName = installer,
-                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+                Arguments = $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=\"{AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)}\"",
                 UseShellExecute = true,
             });
 
-            // The installer replaces files in the current per-user installation. Exit first to avoid locked binaries.
+            // Install into the directory this copy is running from, whether it came from the installer or the portable ZIP. Exit first to avoid locked binaries.
             Close();
         }
         catch (Exception ex)
