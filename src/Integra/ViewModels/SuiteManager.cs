@@ -26,6 +26,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private bool _updatingAll;
     private int _batchCurrent;
     private int _batchTotal;
+    private int _batchCompleted;
     private int _batchSucceeded;
     private int _batchFailed;
     private string? _updateBatchMessage;
@@ -52,7 +53,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public string FailedCheckNames => string.Join(", ", Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name));
     public bool IsUpdatingAll => _updatingAll;
     public string UpdateBatchText => _updatingAll ? $"Updating {_batchCurrent} of {_batchTotal}: {_currentBatchName}" : _updateBatchMessage ?? "";
-    public double UpdateBatchPercent => _batchTotal == 0 ? 0 : (double)_batchCurrent / _batchTotal * 100;
+    public double UpdateBatchPercent => _batchTotal == 0 ? 0 : (double)_batchCompleted / _batchTotal * 100;
     public bool HasUpdateBatchMessage => _updatingAll || _updateBatchMessage is not null;
 
     public string LastCheckedText
@@ -231,7 +232,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             }).ToList();
             await Task.WhenAll(tasks);
 
-            if (updateLastChecked && items.Any(a => a.Check != CheckState.Failed))
+            if (items.Any(a => a.Check != CheckState.Failed))
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
 
             var failed = Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name).ToList();
@@ -353,6 +354,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         _updatingAll = true;
         _batchCurrent = 0;
         _batchTotal = candidates.Count;
+        _batchCompleted = 0;
         _batchSucceeded = 0;
         _batchFailed = 0;
         _updateBatchMessage = null;
@@ -368,6 +370,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 await InstallOrUpdateAsync(item);
                 if (item.ActionError is null) _batchSucceeded++;
                 else _batchFailed++;
+                _batchCompleted++;
+                Notify();
             }
         }
         finally
