@@ -25,7 +25,7 @@ public static class StartupService
         if (!File.Exists(executable))
             throw new FileNotFoundException("Integra.exe couldn't be found, so startup registration was not changed.", executable);
 
-        var command = $"\\\"{executable}\\\"{(startMinimized ? " --minimized" : "")}";
+        var command = $"\"{executable}\"{(startMinimized ? " --minimized" : "")}";
         key.SetValue(ValueName, command, RegistryValueKind.String);
     }
 }
