@@ -502,7 +502,8 @@ public sealed class InstallerService
 
         await EnsureStoppedAsync(entry, current, stage, ct).ConfigureAwait(false);
         var history = current.History
-            .Where(h => !string.Equals(Path.GetFullPath(h.Path), targetExe, StringComparison.OrdinalIgnoreCase))
+            .Where(h => !string.IsNullOrWhiteSpace(h.Path) &&
+                !string.Equals(Path.GetFullPath(h.Path), targetExe, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (!string.IsNullOrWhiteSpace(current.SignerThumbprint) && current.Path is { Length: > 0 } currentPath && File.Exists(currentPath))
         {
