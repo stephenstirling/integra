@@ -5,7 +5,9 @@ using Integra.Services;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
 
 namespace Integra.Pages;
 
@@ -20,6 +22,26 @@ public sealed partial class AppsPage : Page
     public AppsPage()
     {
         InitializeComponent();
+    }
+
+    private void AppWorkspaceGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Keep the catalog usable without letting it consume the detail panel on compact windows.
+        var width = e.NewSize.Width;
+        AppListColumn.Width = new GridLength(width < 900 ? 300 : width < 1180 ? 360 : 400);
+    }
+
+    private void FocusSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        SearchBox.Focus(FocusState.Keyboard);
+        args.Handled = true;
+    }
+
+    private void ClearSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (string.IsNullOrEmpty(SearchBox.Text)) return;
+        SearchBox.Text = "";
+        args.Handled = true;
     }
 
     private void Page_Loaded(object sender, RoutedEventArgs e)
