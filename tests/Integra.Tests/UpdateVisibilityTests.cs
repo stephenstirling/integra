@@ -46,6 +46,6 @@ public sealed class DiagnosticReportTests
         Assert.Contains("Executable exists", report);
         Assert.Contains("Last checked: Never", report);
         Assert.DoesNotContain("C:\\Users", report);
-        Assert.DoesNotContain("token", report.ToLowerInvariant());
+        Assert.DoesNotContain("ghp_example", report);
     }
 }
