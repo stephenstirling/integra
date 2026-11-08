@@ -241,17 +241,26 @@ public sealed class InstallerService
             }
         }
 
-        // Keep the current release and up to three prior folders for verified rollback.
+        // Preserve the new version, the version just replaced, and the two newest rollback entries.
+        // Explicit paths avoid timestamp ties accidentally deleting a version still listed in history.
         // User data is stored outside these version folders and is never touched here.
         await Task.Run(() =>
         {
-            var retained = Directory.EnumerateDirectories(appsRoot)
-                .OrderByDescending(Directory.GetLastWriteTimeUtc)
-                .Take(4)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(target) };
+            void KeepVersion(string? exePath)
+            {
+                if (string.IsNullOrWhiteSpace(exePath)) return;
+                var folder = Path.GetDirectoryName(Path.GetFullPath(exePath));
+                if (folder is not null && folder.StartsWith(Path.GetFullPath(appsRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    retained.Add(folder);
+            }
+            KeepVersion(existing?.Path);
+            foreach (var prior in (existing?.History ?? new List<InstallHistoryEntry>()).Take(2))
+                KeepVersion(prior.Path);
+
             foreach (var dir in Directory.EnumerateDirectories(appsRoot))
             {
-                if (retained.Contains(dir)) continue;
+                if (retained.Contains(Path.GetFullPath(dir))) continue;
                 try { Directory.Delete(dir, recursive: true); } catch { /* in use; leave it for a later cleanup */ }
             }
         }, ct).ConfigureAwait(false);
@@ -484,6 +493,7 @@ public sealed class InstallerService
         CatalogEntry entry, InstallRecord current, InstallHistoryEntry target,
         Action<string> stage, CancellationToken ct)
     {
+        current.History ??= new List<InstallHistoryEntry>();
         if (current.Kind != InstallKind.Portable || string.IsNullOrWhiteSpace(target.SignerThumbprint))
             throw new UserFacingException("This version doesn't have the signature information required for a safe rollback.");
 
