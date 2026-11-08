@@ -37,7 +37,7 @@
                               OnContent="On" OffContent="Off" Toggled="StartupSwitch_Toggled" />
                 <ToggleSwitch x:Name="MinimizedSwitch" Header="Start minimized"
                               OnContent="On" OffContent="Off" Toggled="MinimizedSwitch_Toggled" />
-                <TextBlock Text="These options apply to your Windows account only. Start minimized affects launches triggered by Windows, not when you open Integra yourself."
+                <TextBlock Text="These options apply to your Windows account only. Start minimized affects Windows logon launches, not manual launches, and minimizes Integra to the taskbar."
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock x:Name="StartupStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
             </StackPanel>
