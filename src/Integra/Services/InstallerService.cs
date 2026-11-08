@@ -250,9 +250,13 @@ public sealed class InstallerService
             void KeepVersion(string? exePath)
             {
                 if (string.IsNullOrWhiteSpace(exePath)) return;
-                var folder = Path.GetDirectoryName(Path.GetFullPath(exePath));
-                if (folder is not null && folder.StartsWith(Path.GetFullPath(appsRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                    retained.Add(folder);
+                try
+                {
+                    var folder = Path.GetDirectoryName(Path.GetFullPath(exePath));
+                    if (folder is not null && folder.StartsWith(Path.GetFullPath(appsRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        retained.Add(folder);
+                }
+                catch { /* Ignore malformed legacy history; it must not interrupt a successful install. */ }
             }
             KeepVersion(existing?.Path);
             foreach (var prior in (existing?.History ?? new List<InstallHistoryEntry>()).Take(2))
