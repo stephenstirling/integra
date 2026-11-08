@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Integra.Models;
 using Integra.Pages;
 using Integra.Services;
@@ -12,6 +13,8 @@ namespace Integra;
 public sealed partial class MainWindow : Window
 {
     private bool _syncingToggle;
+    private readonly SelfUpdateService _selfUpdate = new();
+    private IntegraUpdate? _availableSelfUpdate;
 
     public MainWindow()
     {
@@ -46,6 +49,59 @@ public sealed partial class MainWindow : Window
     {
         try { await App.Suite.InitializeAsync(DispatcherQueue); }
         catch { /* the pages show per-app problems; a start-up failure must not close the window */ }
+
+        // Self-update checks are independent of app-catalog checks. A GitHub outage must never block startup.
+        try
+        {
+            _availableSelfUpdate = await _selfUpdate.CheckAsync();
+            if (_availableSelfUpdate is not null)
+            {
+                SelfUpdateInfoBar.Title = $"Integra {_availableSelfUpdate.Release.Version} is available";
+                SelfUpdateInfoBar.Message = $"You're running {AppInfo.Version}. Download and verify the official GitHub installer, then install it.";
+                var button = new Button { Content = "Download and install" };
+                button.Click += SelfUpdate_Click;
+                SelfUpdateInfoBar.ActionButton = button;
+                SelfUpdateInfoBar.IsOpen = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Keep update-check failures quiet at startup; the person can still use Integra normally.
+            System.Diagnostics.Debug.WriteLine($"Integra self-update check failed: {ex.Message}");
+        }
+    }
+
+    private async void SelfUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_availableSelfUpdate is null) return;
+        if (sender is Button button) button.IsEnabled = false;
+
+        try
+        {
+            SelfUpdateInfoBar.Message = "Downloading and verifying the installer…";
+            var progress = new Progress<double>(value =>
+                SelfUpdateInfoBar.Message = $"Downloading Integra {_availableSelfUpdate.Release.Version}: {value:P0}");
+            var installer = await _selfUpdate.DownloadInstallerAsync(_availableSelfUpdate, progress);
+            SelfUpdateInfoBar.Message = "Verified. Starting the Integra installer…";
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = installer,
+                Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+                UseShellExecute = true,
+            });
+
+            // The installer replaces files in the current per-user installation. Exit first to avoid locked binaries.
+            Close();
+        }
+        catch (Exception ex)
+        {
+            SelfUpdateInfoBar.Severity = InfoBarSeverity.Error;
+            SelfUpdateInfoBar.Title = "Integra couldn't update";
+            SelfUpdateInfoBar.Message = ex is UserFacingException ? ex.Message : "The installer couldn't be started. Integra is still running.";
+            SelfUpdateInfoBar.ActionButton = null;
+            SelfUpdateInfoBar.IsOpen = true;
+        }
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
