@@ -94,6 +94,32 @@
                         </ListView.ItemTemplate>
                     </ListView>
                 </StackPanel>
+                <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasHistory, Mode=OneWay}">
+                    <TextBlock Text="Previous installed versions" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Rollback is available for retained versions whose publisher signature can be rechecked. Integra keeps up to three previous signed versions."
+                               TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ListView ItemsSource="{x:Bind Suite.HistoryItems}" SelectionMode="None"
+                              AutomationProperties.Name="Previous installed versions">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VersionHistoryItem">
+                                <Grid ColumnSpacing="12" Padding="4,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Roll back" Click="Rollback_Click"
+                                            IsEnabled="{x:Bind CanRollback}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>
