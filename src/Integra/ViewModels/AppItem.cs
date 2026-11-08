@@ -224,7 +224,7 @@ public sealed class AppItem : INotifyPropertyChanged
     };
     public bool CanCopyPath => _record is not null && PathText != "—";
 
-    public string BusyLabel => _busy ? _busyText : "";
+    public string BusyLabel => !_busy ? "" : _progress >= 0 ? $"{_busyText.TrimEnd('…', '.', ' ')}… {Math.Round(_progress * 100)}%" : _busyText;
     public bool ProgressVisible => _busy;
     public bool ProgressIndeterminate => _progress < 0;
     public double ProgressPercent => Math.Max(0, _progress) * 100;
