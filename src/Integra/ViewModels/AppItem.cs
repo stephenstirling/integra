@@ -89,6 +89,21 @@ public sealed class AppItem : INotifyPropertyChanged
     }
     public bool HasSectionTitle => SectionTitle.Length > 0;
     public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+    public string ReleaseNotesText => string.IsNullOrWhiteSpace(_latest?.Body)
+        ? "No release notes were published for this version."
+        : _latest.Body.Trim();
+    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(_latest?.Body);
+    private string _suppressionLabel = "";
+    public string SuppressionLabel
+    {
+        get => _suppressionLabel;
+        set
+        {
+            if (_suppressionLabel == value) return;
+            _suppressionLabel = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SuppressionLabel)));
+        }
+    }
 
     /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
     public bool IsSelected => _isSelected;
