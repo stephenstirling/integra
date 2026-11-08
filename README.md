@@ -11,7 +11,7 @@ Integra is a small Windows app that installs, opens and updates the Stirling sui
 | **Arca** | Archive manager: ZIP, 7z, RAR and more |
 
 - **No account.** No sign-in, no profile, no telemetry.
-- **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/ocula`, `capta`, `porta`, `scripta`, `arca`). Nothing else is ever downloaded.
+- **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/ocula`, `capta`, `porta`, `scripta`, `arca`). Integra also checks its own GitHub Releases for a newer version and can download and install that update.
 - **Windows 10 (1809+) and Windows 11, x64 only.** WinUI 3, .NET 8.
 
 ## Download
@@ -49,7 +49,7 @@ if you want them gone). Settings are in `%LocalAppData%\Integra`.
 
 ## Privacy
 
-Integra contacts GitHub only when it checks for new releases (every time it starts, again every 12 or 24 hours while it stays open, and when you press **Check now**) and when it downloads an app you chose to install or update. The only identifying thing sent is the request header `Integra/<version> (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 checksum GitHub publishes for the file when there is one. When you install an app whose release has an `integra-app.json`, Integra also downloads that file and the release's `SHA256SUMS.txt` (both tiny, also from GitHub only) to check the download.
+Integra contacts GitHub when it checks for new releases of the listed apps (every time it starts, again every 12 or 24 hours while it stays open, and when you press **Check now**) and checks its own latest stable release at startup. It contacts GitHub again when you choose to download an app or install an Integra update. The only identifying thing sent is the request header `Integra/<version> (+https://github.com/stephenstirling/integra)`. Downloads are accepted only from `github.com` addresses and are checked against the SHA-256 digest GitHub publishes for the file. Integra's own update is offered only when the release includes the expected x64 setup installer and GitHub provides its digest; the installer is verified before it is launched. When you install an app whose release has an `integra-app.json`, Integra also downloads that file and the release's `SHA256SUMS.txt` (both tiny, also from GitHub only) to check the download.
 
 Integra's own settings and its list of installed apps live in `%LOCALAPPDATA%\Integra`. Removing an app never touches that app's own data.
 
@@ -101,7 +101,7 @@ Releases without an `integra-app.json` are installed as described above, with on
 ## Using it
 
 - **Apps**: pick an app on the left; the right side shows its version, path, and **Open / Install or Update / Uninstall**.
-- **Updates**: only apps with a newer release. **Update all**, **Check now**, and the last-checked time.
+- **Updates**: only apps with a newer release. **Update all**, **Check now**, and the last-checked time. Integra checks its own latest stable GitHub release at startup and shows a **Download and install** banner when a newer version is available. The installer is verified, installs over the folder Integra is currently running from, and Integra exits first so Windows can replace its files.
 - **Settings**: theme (System / Light / Dark; the header also has a light/dark switch), automatic updates (off by default; apps that need their own setup are never updated silently), and a 12 h or 24 h check interval. Automatic updates and checks happen only while Integra is open.
 
 Integra manages the apps it installed itself. An app already installed another way (Store, own installer) isn't detected.
