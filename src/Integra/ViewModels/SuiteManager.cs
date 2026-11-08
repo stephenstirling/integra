@@ -38,13 +38,16 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public ObservableCollection<AppItem> Apps { get; } = new();
     /// <summary>Apps with a newer release than the installed version (the Updates page list).</summary>
     public ObservableCollection<AppItem> Updatable { get; } = new();
+    /// <summary>Updates temporarily deferred or skipped for their current release.</summary>
+    public ObservableCollection<AppItem> SuppressedUpdates { get; } = new();
+    public bool HasSuppressedUpdates => SuppressedUpdates.Count > 0;
 
     // ----- values the Updates page binds to -----
 
     public bool IsChecking { get => _checking; private set { _checking = value; Notify(); } }
     public bool CanCheck => !_checking;
     public bool HasUpdates => Updatable.Count > 0;
-    public bool NoUpdates => Updatable.Count == 0 && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
+    public bool NoUpdates => Updatable.Count == 0 && SuppressedUpdates.Count == 0 && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
     public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
     public string UpdateAllText => _updatingAll ? "Updating…" : Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
     public string? CheckMessage => _checkMessage;
@@ -232,6 +235,24 @@ public sealed class SuiteManager : INotifyPropertyChanged
             }).ToList();
             await Task.WhenAll(tasks);
 
+            // A skip or defer applies to one exact release only. A newer release is surfaced normally.
+            var changedPreferences = false;
+            foreach (var item in items.Where(a => a.Latest is not null))
+            {
+                var version = item.Latest!.Version;
+                if (_settings.Current.SkippedUpdateVersions.TryGetValue(item.Id, out var skipped) &&
+                    !string.Equals(skipped, version, StringComparison.OrdinalIgnoreCase))
+                    changedPreferences |= _settings.Current.SkippedUpdateVersions.Remove(item.Id);
+                if (_settings.Current.DeferredUpdateVersions.TryGetValue(item.Id, out var deferred) &&
+                    !string.Equals(deferred, version, StringComparison.OrdinalIgnoreCase))
+                {
+                    changedPreferences |= _settings.Current.DeferredUpdateVersions.Remove(item.Id);
+                    changedPreferences |= _settings.Current.DeferredUpdatesUntilUtc.Remove(item.Id);
+                }
+            }
+            if (changedPreferences)
+                _settings.Update(s => { /* persist cleaned release preferences */ });
+
             if (items.Any(a => a.Check != CheckState.Failed))
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
 
@@ -247,6 +268,69 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
         if (updateLastChecked && _settings.Current.AutoUpdate && Updatable.Count > 0)
             await UpdateAllAsync(automatic: true);
+    }
+
+    public void DeferUpdate(AppItem item)
+    {
+        if (item.Latest is null || !item.UpdateAvailable) return;
+        _settings.Update(s =>
+        {
+            s.SkippedUpdateVersions.Remove(item.Id);
+            s.DeferredUpdateVersions[item.Id] = item.Latest.Version;
+            s.DeferredUpdatesUntilUtc[item.Id] = DateTimeOffset.UtcNow.AddDays(7);
+        });
+        RebuildUpdatable();
+    }
+
+    public void SkipUpdate(AppItem item)
+    {
+        if (item.Latest is null || !item.UpdateAvailable) return;
+        _settings.Update(s =>
+        {
+            s.DeferredUpdateVersions.Remove(item.Id);
+            s.DeferredUpdatesUntilUtc.Remove(item.Id);
+            s.SkippedUpdateVersions[item.Id] = item.Latest.Version;
+        });
+        RebuildUpdatable();
+    }
+
+    public void RestoreUpdate(AppItem item)
+    {
+        _settings.Update(s =>
+        {
+            s.SkippedUpdateVersions.Remove(item.Id);
+            s.DeferredUpdateVersions.Remove(item.Id);
+            s.DeferredUpdatesUntilUtc.Remove(item.Id);
+        });
+        RebuildUpdatable();
+    }
+
+    /// <summary>Builds a support report without copying credentials or machine-specific paths.</summary>
+    public string CreateDiagnosticReport()
+    {
+        var diagnostics = _allItems.Select(item =>
+        {
+            var record = item.Record;
+            var integrity = record switch
+            {
+                { Kind: InstallKind.Portable or InstallKind.Tool, Path: { Length: > 0 } path } when File.Exists(path)
+                    => "Executable exists",
+                { Kind: InstallKind.Portable or InstallKind.Tool } => "Executable missing",
+                { Kind: InstallKind.Msix } => "Windows package registration recorded; files not scanned",
+                { Kind: InstallKind.Installer } => "External installer; file-level verification unavailable",
+                _ => "Not installed"
+            };
+            return new DiagnosticApp(
+                item.Name,
+                item.Entry.IsThirdParty ? "Third party" : item.Entry.RepoSlug,
+                item.Check.ToString(),
+                record is null ? "Not installed" : "v" + record.Version,
+                item.Latest?.Tag ?? "Unknown",
+                record is null ? "—" : record.Kind.ToString(),
+                integrity);
+        });
+        return DiagnosticReport.Build(AppInfo.Version, DateTimeOffset.Now,
+            _settings.Current.LastCheckedUtc, diagnostics);
     }
 
     // ---------- install / update / uninstall / open ----------
@@ -432,14 +516,38 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     private void RebuildUpdatable()
     {
-        var want = Apps.Where(a => a.UpdateAvailable).ToList();
-        if (!want.SequenceEqual(Updatable))
+        var candidates = Apps.Where(a => a.UpdateAvailable).ToList();
+        var visible = candidates.Where(a => !IsUpdateSuppressed(a)).ToList();
+        var suppressed = candidates.Except(visible).ToList();
+
+        foreach (var item in candidates)
+            item.SuppressionLabel = IsUpdateSuppressed(item)
+                ? UpdateVisibility.SuppressionLabel(item.Id, item.Latest!.Version,
+                    _settings.Current.SkippedUpdateVersions,
+                    _settings.Current.DeferredUpdateVersions,
+                    _settings.Current.DeferredUpdatesUntilUtc)
+                : "";
+
+        if (!visible.SequenceEqual(Updatable))
         {
             Updatable.Clear();
-            foreach (var a in want) Updatable.Add(a);
+            foreach (var a in visible) Updatable.Add(a);
+        }
+        if (!suppressed.SequenceEqual(SuppressedUpdates))
+        {
+            SuppressedUpdates.Clear();
+            foreach (var a in suppressed) SuppressedUpdates.Add(a);
         }
         Notify();
     }
+
+    private bool IsUpdateSuppressed(AppItem item) =>
+        item.Latest is not null && UpdateVisibility.IsSuppressed(
+            item.Id, item.Latest.Version,
+            _settings.Current.SkippedUpdateVersions,
+            _settings.Current.DeferredUpdateVersions,
+            _settings.Current.DeferredUpdatesUntilUtc,
+            DateTimeOffset.UtcNow);
 
     private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 }
