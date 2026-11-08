@@ -270,6 +270,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
             await UpdateAllAsync(automatic: true);
     }
 
+    /// <summary>Reinstalls a damaged portable app from its latest verified release.</summary>
+    public Task RepairInstallationAsync(AppItem item) =>
+        item.CanRepairInstallation ? InstallOrUpdateAsync(item) : Task.CompletedTask;
+
     public void DeferUpdate(AppItem item)
     {
         if (item.Latest is null || !item.UpdateAvailable) return;
