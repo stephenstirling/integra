@@ -54,7 +54,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Text="Privacy" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock TextWrapping="Wrap"
-                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub (and, for VLC, VideoLAN's download server) only to look for new releases of the apps listed here (including third-party apps, if shown) and to download the ones you choose to install or update. Nothing about you or your PC is sent, apart from the app name in the request header and, if you saved one, your GitHub access token (to api.github.com only). Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
+                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub to check releases for the apps listed here (including third-party apps, if shown) and to check for Integra's own latest stable release at startup. It downloads app updates you choose and, when you choose Download and install, the verified Integra installer. Nothing about you or your PC is sent, apart from the app name in the request header and, if you saved one, your GitHub access token (to api.github.com only). Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
             </StackPanel>
 
             <StackPanel Spacing="4">
