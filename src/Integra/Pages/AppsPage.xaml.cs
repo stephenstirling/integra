@@ -261,9 +261,11 @@ public sealed partial class AppsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Uninstall {item.Name}?",
-            Content = "The app is removed. Its photos, documents and settings are not touched.",
-            PrimaryButtonText = "Uninstall",
+            Title = item.IsDetected ? $"Manage {item.Name} in Windows?" : $"Uninstall {item.Name}?",
+            Content = item.IsDetected
+                ? "Integra didn't install this copy. Windows Settings will open so you can decide whether to remove it."
+                : "Integra removes only the app files it installed. The app's photos, documents and settings are not touched.",
+            PrimaryButtonText = item.IsDetected ? "Open Windows Settings" : "Uninstall",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };
