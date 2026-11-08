@@ -1,6 +1,7 @@
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Integra.Pages;
 
@@ -23,5 +24,31 @@ public sealed partial class UpdatesPage : Page
     {
         if ((sender as FrameworkElement)?.DataContext is AppItem item)
             await Suite.InstallOrUpdateAsync(item);
+    }
+
+    private void Defer_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppItem item)
+            Suite.DeferUpdate(item);
+    }
+
+    private void Skip_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppItem item)
+            Suite.SkipUpdate(item);
+    }
+
+    private void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppItem item)
+            Suite.RestoreUpdate(item);
+    }
+
+    private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        var package = new DataPackage();
+        package.SetText(Suite.CreateDiagnosticReport());
+        Clipboard.SetContent(package);
+        Clipboard.Flush();
     }
 }
