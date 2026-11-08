@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 
@@ -19,5 +20,12 @@ public partial class App : Application
     {
         MainWindow = new MainWindow();
         MainWindow.Activate();
+
+        // Only the Windows logon shortcut supplies this switch; normal launches remain visible.
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
+            ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow), 6); // SW_MINIMIZE
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr windowHandle, int command);
 }
