@@ -23,6 +23,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private DispatcherQueueTimer? _timer;
     private bool _checking;
     private string? _checkMessage;
+    private bool _updatingAll;
+    private int _batchCurrent;
+    private int _batchTotal;
+    private int _batchSucceeded;
+    private int _batchFailed;
+    private string? _updateBatchMessage;
+    private string _currentBatchName = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -36,11 +43,16 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public bool IsChecking { get => _checking; private set { _checking = value; Notify(); } }
     public bool CanCheck => !_checking;
     public bool HasUpdates => Updatable.Count > 0;
-    public bool NoUpdates => Updatable.Count == 0 && _settings.Current.LastCheckedUtc is not null && _checkMessage is null;
-    public bool CanUpdateAll => Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
-    public string UpdateAllText => Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
+    public bool NoUpdates => Updatable.Count == 0 && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
+    public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
+    public string UpdateAllText => _updatingAll ? "Updating…" : Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
     public string? CheckMessage => _checkMessage;
     public bool HasCheckMessage => _checkMessage is not null;
+    public bool CanRetryFailedChecks => !_checking && Apps.Any(a => a.Check == CheckState.Failed);
+    public string FailedCheckNames => string.Join(", ", Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name));
+    public bool IsUpdatingAll => _updatingAll;
+    public string UpdateBatchText => _updatingAll ? $"Updating {_batchCurrent} of {_batchTotal}: {_currentBatchName}" : _updateBatchMessage ?? "";
+    public bool HasUpdateBatchMessage => _updatingAll || _updateBatchMessage is not null;
 
     public string LastCheckedText
     {
@@ -187,17 +199,22 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     // ---------- checking for updates ----------
 
-    public async Task CheckNowAsync()
+    public Task CheckNowAsync() => CheckItemsAsync(Apps.ToList(), updateLastChecked: true);
+
+    /// <summary>Retries only apps whose previous release lookup failed; successful release results are retained.</summary>
+    public Task RetryFailedChecksAsync() =>
+        CheckItemsAsync(Apps.Where(a => a.Check == CheckState.Failed).ToList(), updateLastChecked: false);
+
+    private async Task CheckItemsAsync(List<AppItem> items, bool updateLastChecked)
     {
-        if (_checking) return;
+        if (_checking || items.Count == 0) return;
         IsChecking = true;
         _checkMessage = null;
         Notify();
 
-        string? firstProblem = null;
         try
         {
-            var tasks = Apps.Select(async item =>
+            var tasks = items.Select(async item =>
             {
                 try
                 {
@@ -205,18 +222,20 @@ public sealed class SuiteManager : INotifyPropertyChanged
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                 }
-                catch (Exception ex)
+                catch
                 {
+                    // Keep any previously retrieved release so one transient failure cannot erase good information.
                     item.Check = CheckState.Failed;
-                    firstProblem ??= ex is UserFacingException ? ex.Message : "Couldn't check for updates.";
                 }
             }).ToList();
             await Task.WhenAll(tasks);
 
-            // Only a check that reached GitHub counts as "last checked".
-            if (Apps.Any(a => a.Check != CheckState.Failed))
+            if (updateLastChecked && items.Any(a => a.Check != CheckState.Failed))
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
-            _checkMessage = firstProblem;
+
+            var failed = Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name).ToList();
+            _checkMessage = failed.Count == 0 ? null
+                : "Couldn't check updates for: " + string.Join(", ", failed) + ". Retry the failed checks.";
         }
         finally
         {
@@ -224,7 +243,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RebuildUpdatable();
         }
 
-        if (_settings.Current.AutoUpdate && Updatable.Count > 0)
+        if (updateLastChecked && _settings.Current.AutoUpdate && Updatable.Count > 0)
             await UpdateAllAsync(automatic: true);
     }
 
@@ -324,11 +343,37 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public async Task UpdateAllAsync(bool automatic = false)
     {
-        foreach (var item in Updatable.ToList())
+        if (_updatingAll) return;
+        var candidates = Updatable.ToList()
+            .Where(item => !automatic || (item.Record?.Kind != InstallKind.Installer && !item.IsThirdParty && !item.IsDetected))
+            .ToList();
+        if (candidates.Count == 0) return;
+
+        _updatingAll = true;
+        _batchCurrent = 0;
+        _batchTotal = candidates.Count;
+        _batchSucceeded = 0;
+        _batchFailed = 0;
+        _updateBatchMessage = null;
+        Notify();
+
+        try
         {
-            // Setup-program apps need a person at the screen, and third-party apps are only ever updated by an explicit click.
-            if (automatic && (item.Record?.Kind == InstallKind.Installer || item.IsThirdParty || item.IsDetected)) continue;
-            await InstallOrUpdateAsync(item);
+            foreach (var item in candidates)
+            {
+                _batchCurrent++;
+                _currentBatchName = item.Name;
+                Notify();
+                await InstallOrUpdateAsync(item);
+                if (item.ActionError is null) _batchSucceeded++;
+                else _batchFailed++;
+            }
+        }
+        finally
+        {
+            _updatingAll = false;
+            _updateBatchMessage = UpdateBatchSummary.Format(_batchSucceeded, _batchFailed);
+            Notify();
         }
     }
 
