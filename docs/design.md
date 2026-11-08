@@ -57,7 +57,14 @@ Only apps with a release newer than the installed version, each with an Update b
 
 - Theme: System / Light / Dark.
 - Automatically keep apps up to date (default **off**). Check interval 12 h or 24 h.
+- Start with Windows (default **off**) and Start minimized (default **off**, only affects the Windows startup launch).
 - Privacy blurb. About (version, link to the repository).
+
+## Installation history
+
+The Updates page lists the current installation version/date and up to three retained previous signed portable versions. Rollback verifies the saved publisher signature again before switching. Non-portable or unsigned releases are visible as current installs but are not eligible for rollback. User data is outside version folders and is never removed by rollback or update.
+
+The Windows startup option writes one value under the current user's HKCU\Software\Microsoft\Windows\CurrentVersion\Run; it requires no elevation and is removed when the option is turned off.
 
 ## Behaviour notes
 
