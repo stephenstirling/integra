@@ -30,6 +30,33 @@ public class ReleaseManifestTests
     public void A_matching_manifest_is_accepted() => ReleaseManifest.Validate(Good(), Porta, Release, Win11);
 
     [Theory]
+    [InlineData("manifest")]
+    [InlineData("catalog entry")]
+    [InlineData("release")]
+    [InlineData("Windows version")]
+    public void Null_validation_context_is_rejected_with_a_user_facing_error(string missing)
+    {
+        Action act = () =>
+        {
+            switch (missing)
+            {
+                case "manifest": ReleaseManifest.Validate(null!, Porta, Release, Win11); break;
+                case "catalog entry": ReleaseManifest.Validate(Good(), null!, Release, Win11); break;
+                case "release": ReleaseManifest.Validate(Good(), Porta, null!, Win11); break;
+                case "Windows version": ReleaseManifest.Validate(Good(), Porta, Release, null!); break;
+                default: throw new ArgumentOutOfRangeException(nameof(missing));
+            }
+        };
+
+        var error = Assert.Throws<UserFacingException>(act);
+        if (missing == "manifest")
+            Assert.Contains("integra-app.json is empty", error.Message);
+        else
+            Assert.Contains("release information is incomplete", error.Message);
+    }
+
+
+    [Theory]
     [InlineData(nameof(AppManifest.Id))]
     [InlineData(nameof(AppManifest.Repo))]
     [InlineData(nameof(AppManifest.Arch))]
