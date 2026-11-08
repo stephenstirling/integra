@@ -49,7 +49,10 @@ public class ReleaseManifestTests
         };
 
         var error = Assert.Throws<UserFacingException>(act);
-        Assert.Contains("release information is incomplete", error.Message);
+        if (missing == "manifest")
+            Assert.Contains("manifest is empty", error.Message);
+        else
+            Assert.Contains("release information is incomplete", error.Message);
     }
 
 
