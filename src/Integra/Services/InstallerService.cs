@@ -241,13 +241,31 @@ public sealed class InstallerService
             }
         }
 
-        // Remove older unpacked versions; if one is locked, leave it for next time.
+        // Preserve the new version, the version just replaced, and the two newest rollback entries.
+        // Explicit paths avoid timestamp ties accidentally deleting a version still listed in history.
+        // User data is stored outside these version folders and is never touched here.
         await Task.Run(() =>
         {
+            var retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(target) };
+            void KeepVersion(string? exePath)
+            {
+                if (string.IsNullOrWhiteSpace(exePath)) return;
+                try
+                {
+                    var folder = Path.GetDirectoryName(Path.GetFullPath(exePath));
+                    if (folder is not null && folder.StartsWith(Path.GetFullPath(appsRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        retained.Add(folder);
+                }
+                catch { /* Ignore malformed legacy history; it must not interrupt a successful install. */ }
+            }
+            KeepVersion(existing?.Path);
+            foreach (var prior in (existing?.History ?? new List<InstallHistoryEntry>()).Take(2))
+                KeepVersion(prior.Path);
+
             foreach (var dir in Directory.EnumerateDirectories(appsRoot))
             {
-                if (string.Equals(Path.GetFullPath(dir), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) continue;
-                try { Directory.Delete(dir, recursive: true); } catch { /* in use */ }
+                if (retained.Contains(Path.GetFullPath(dir))) continue;
+                try { Directory.Delete(dir, recursive: true); } catch { /* in use; leave it for a later cleanup */ }
             }
         }, ct).ConfigureAwait(false);
 
@@ -472,6 +490,53 @@ public sealed class InstallerService
             default:
                 throw new UserFacingException("Integra doesn't know how to open this app. Start it from the Start menu.");
         }
+    }
+
+    /// <summary>Switches a portable app to a previously retained version after rechecking its publisher signature.</summary>
+    public async Task<InstallRecord> RestorePortableAsync(
+        CatalogEntry entry, InstallRecord current, InstallHistoryEntry target,
+        Action<string> stage, CancellationToken ct)
+    {
+        current.History ??= new List<InstallHistoryEntry>();
+        if (current.Kind != InstallKind.Portable || string.IsNullOrWhiteSpace(target.SignerThumbprint))
+            throw new UserFacingException("This version doesn't have the signature information required for a safe rollback.");
+
+        var appRoot = Path.GetFullPath(Path.Combine(AppPaths.Apps, entry.Id)).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var targetExe = Path.GetFullPath(target.Path);
+        if (!targetExe.StartsWith(appRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(targetExe))
+            throw new UserFacingException("The previous version is no longer available in Integra's app folder.");
+
+        stage("Checking the previous version's signature…");
+        await Task.Run(() =>
+        {
+            SignatureVerifier.RequireSigner(targetExe, target.SignerThumbprint);
+            var sibling = Path.ChangeExtension(targetExe, ".dll");
+            if (File.Exists(sibling)) SignatureVerifier.RequireSigner(sibling, target.SignerThumbprint);
+        }, ct).ConfigureAwait(false);
+
+        await EnsureStoppedAsync(entry, current, stage, ct).ConfigureAwait(false);
+        var history = current.History
+            .Where(h => !string.IsNullOrWhiteSpace(h.Path) &&
+                !string.Equals(Path.GetFullPath(h.Path), targetExe, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(current.SignerThumbprint) && current.Path is { Length: > 0 } currentPath && File.Exists(currentPath))
+        {
+            history.Insert(0, new InstallHistoryEntry
+            {
+                Version = current.Version, Path = currentPath, ExeName = current.ExeName ?? Path.GetFileName(currentPath),
+                AssetName = current.AssetName, StopCommand = current.StopCommand,
+                SignerThumbprint = current.SignerThumbprint, InstalledAt = current.InstalledAt,
+            });
+        }
+
+        return new InstallRecord
+        {
+            Id = entry.Id, Kind = InstallKind.Portable, Version = target.Version,
+            Path = targetExe, ExeName = target.ExeName, AssetName = target.AssetName,
+            StopCommand = target.StopCommand, SignerThumbprint = target.SignerThumbprint,
+            InstalledAt = target.InstalledAt,
+            History = history.Take(3).ToList(),
+        };
     }
 
     /// <summary>Removes the app. The app's own data and settings are left alone.</summary>

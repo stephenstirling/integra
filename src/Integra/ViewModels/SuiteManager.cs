@@ -40,7 +40,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public ObservableCollection<AppItem> Updatable { get; } = new();
     /// <summary>Updates temporarily deferred or skipped for their current release.</summary>
     public ObservableCollection<AppItem> SuppressedUpdates { get; } = new();
+    public ObservableCollection<VersionHistoryItem> HistoryItems { get; } = new();
     public bool HasSuppressedUpdates => SuppressedUpdates.Count > 0;
+    public bool HasHistory => HistoryItems.Count > 0;
 
     // ----- values the Updates page binds to -----
 
@@ -414,7 +416,21 @@ public sealed class SuiteManager : INotifyPropertyChanged
             item.Check = CheckState.Ok;
 
             var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
-            var record = await _installer.InstallAsync(item.Entry, release, item.IsDetected ? null : item.Record, progress, StageFor(item), CancellationToken.None, silent);
+            var previous = item.IsDetected ? null : item.Record;
+            var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent);
+            record.History = previous?.History?.ToList() ?? new List<InstallHistoryEntry>();
+            if (record.Kind == InstallKind.Portable && previous is { Kind: InstallKind.Portable, Path: { Length: > 0 } oldPath, SignerThumbprint: { Length: > 0 } oldSigner } && File.Exists(oldPath))
+            {
+                record.History.Insert(0, new InstallHistoryEntry
+                {
+                    Version = previous.Version, Path = oldPath, ExeName = previous.ExeName ?? Path.GetFileName(oldPath),
+                    AssetName = previous.AssetName, StopCommand = previous.StopCommand,
+                    SignerThumbprint = oldSigner, InstalledAt = previous.InstalledAt,
+                });
+            }
+            record.History = record.History
+                .Where(h => !string.Equals(h.Path, record.Path, StringComparison.OrdinalIgnoreCase))
+                .Take(3).ToList();
 
             _store.Set(record);
             item.Record = record;
@@ -467,6 +483,32 @@ public sealed class SuiteManager : INotifyPropertyChanged
             _updatingAll = false;
             _updateBatchMessage = UpdateBatchSummary.Format(_batchSucceeded, _batchFailed);
             Notify();
+        }
+    }
+
+    public async Task RollbackAsync(VersionHistoryItem historyItem)
+    {
+        var item = historyItem.App;
+        if (item.IsBusy || item.Record is not { Kind: InstallKind.Portable } current || !historyItem.CanRollback) return;
+        item.BeginWork("Preparing rollback…");
+        RebuildUpdatable();
+        await _gate.WaitAsync();
+        try
+        {
+            var restored = await _installer.RestorePortableAsync(item.Entry, current, historyItem.Version, StageFor(item), CancellationToken.None);
+            _store.Set(restored);
+            item.Record = restored;
+            item.ActionError = null;
+        }
+        catch (Exception ex)
+        {
+            item.ActionError = ex is UserFacingException ? ex.Message : "Rollback failed: " + ex.Message;
+        }
+        finally
+        {
+            item.EndWork();
+            _gate.Release();
+            RebuildUpdatable();
         }
     }
 
@@ -542,6 +584,33 @@ public sealed class SuiteManager : INotifyPropertyChanged
             SuppressedUpdates.Clear();
             foreach (var a in suppressed) SuppressedUpdates.Add(a);
         }
+        RebuildHistory();
+        Notify();
+    }
+
+    private void RebuildHistory()
+    {
+        var entries = Apps
+            .Where(a => a.Record is not null)
+            .SelectMany(a =>
+            {
+                var record = a.Record!;
+                var current = new InstallHistoryEntry
+                {
+                    Version = record.Version, Path = record.Path ?? "", ExeName = record.ExeName ?? "",
+                    AssetName = record.AssetName, StopCommand = record.StopCommand,
+                    SignerThumbprint = record.SignerThumbprint ?? "", InstalledAt = record.InstalledAt,
+                };
+                var rows = new List<VersionHistoryItem> { new(a, current, isCurrent: true) };
+                if (record.Kind == InstallKind.Portable)
+                    rows.AddRange(record.History
+                        .Where(h => !string.IsNullOrWhiteSpace(h.SignerThumbprint) && File.Exists(h.Path))
+                        .Select(h => new VersionHistoryItem(a, h)));
+                return rows;
+            })
+            .ToList();
+        HistoryItems.Clear();
+        foreach (var entry in entries) HistoryItems.Add(entry);
         Notify();
     }
 

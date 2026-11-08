@@ -129,11 +129,24 @@ public sealed class InstallRecord
     public string? UninstallArgs { get; set; }
     public string? SignerThumbprint { get; set; }
     public DateTimeOffset InstalledAt { get; set; }
+    /// <summary>Previously installed, locally retained portable versions that passed signature verification.</summary>
+    public List<InstallHistoryEntry> History { get; set; } = new();
 
     /// <summary>"detected" for a copy Windows already had when Integra looked; empty for installs Integra made. Detected records live in memory only.</summary>
     public string Origin { get; set; } = "";
     [JsonIgnore] public bool IsDetected => Origin == DetectedOrigin;
     public const string DetectedOrigin = "detected";
+}
+
+public sealed class InstallHistoryEntry
+{
+    public string Version { get; set; } = "";
+    public string Path { get; set; } = "";
+    public string ExeName { get; set; } = "";
+    public string AssetName { get; set; } = "";
+    public string? StopCommand { get; set; }
+    public string SignerThumbprint { get; set; } = "";
+    public DateTimeOffset InstalledAt { get; set; }
 }
 
 public sealed class ReleaseAsset
@@ -178,6 +191,10 @@ public sealed class AppSettings
     public int CheckIntervalHours { get; set; } = 24;
     /// <summary>False hides the third-party section and skips checking those repositories.</summary>
     public bool ShowThirdParty { get; set; } = true;
+    /// <summary>Register Integra in the current user's Windows startup list.</summary>
+    public bool StartWithWindows { get; set; } = false;
+    /// <summary>Start minimized only when launched by Windows startup.</summary>
+    public bool StartMinimized { get; set; } = false;
     /// <summary>App id to exact release version the person chose to skip.</summary>
     public Dictionary<string, string> SkippedUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>App id to exact release version the person deferred.</summary>

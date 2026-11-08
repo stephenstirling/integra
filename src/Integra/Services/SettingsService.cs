@@ -35,6 +35,8 @@ public sealed class InstallStore
     public InstallStore()
     {
         var list = JsonFile.Load(AppPaths.InstalledFile, () => new List<InstallRecord>());
+        foreach (var record in list)
+            record.History ??= new List<InstallHistoryEntry>();
         _records = list.Where(r => !string.IsNullOrWhiteSpace(r.Id))
                        .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
                        .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);

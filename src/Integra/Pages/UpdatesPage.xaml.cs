@@ -38,6 +38,23 @@ public sealed partial class UpdatesPage : Page
             Suite.SkipUpdate(item);
     }
 
+    private async void Rollback_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: VersionHistoryItem history } || !history.CanRollback) return;
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Roll back {history.Name} to v{history.Version.Version}?",
+            Content = "Integra will switch to the retained version after checking its publisher signature. Your app data and settings are not changed.",
+            PrimaryButtonText = "Roll back",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            await Suite.RollbackAsync(history);
+    }
+
     private void Restore_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is AppItem item)

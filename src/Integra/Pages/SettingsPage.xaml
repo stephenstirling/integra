@@ -32,6 +32,17 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Text="Windows startup" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="StartupSwitch" Header="Start Integra with Windows"
+                              OnContent="On" OffContent="Off" Toggled="StartupSwitch_Toggled" />
+                <ToggleSwitch x:Name="MinimizedSwitch" Header="Start minimized"
+                              OnContent="On" OffContent="Off" Toggled="MinimizedSwitch_Toggled" />
+                <TextBlock Text="These options apply to your Windows account only. Start minimized affects Windows logon launches, not manual launches, and minimizes Integra to the taskbar."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock x:Name="StartupStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Text="Third-party apps" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <ToggleSwitch x:Name="ThirdPartySwitch" Header="Show third-party apps"
                               OnContent="On" OffContent="Off" Toggled="ThirdPartySwitch_Toggled" />
