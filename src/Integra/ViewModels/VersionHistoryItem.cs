@@ -2,7 +2,7 @@ using Integra.Models;
 
 namespace Integra.ViewModels;
 
-/// <summary>A retained, previously installed portable version shown on the Updates page.</summary>
+/// <summary>An installed version or retained previous portable version shown on the Updates page.</summary>
 public sealed class VersionHistoryItem
 {
     public VersionHistoryItem(AppItem app, InstallHistoryEntry version, bool isCurrent = false)
