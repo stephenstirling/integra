@@ -4,7 +4,8 @@ using Microsoft.Win32;
 namespace Integra.Services;
 
 /// <summary>One entry from Windows' installed-programs list.</summary>
-public sealed record InstalledProgram(string DisplayName, string? Publisher, string? Version, string? InstallLocation, string? DisplayIcon);
+public sealed record InstalledProgram(
+    string DisplayName, string? Publisher, string? Version, string? InstallLocation, string? DisplayIcon, string? QuietUninstallString = null);
 
 /// <summary>
 /// Finds catalog apps that were installed outside Integra (their own setup, the Store). Read-only: nothing is
@@ -91,7 +92,8 @@ public static class InstalledAppDetector
                             k.GetValue("Publisher") as string,
                             k.GetValue("DisplayVersion") as string,
                             k.GetValue("InstallLocation") as string,
-                            k.GetValue("DisplayIcon") as string));
+                            k.GetValue("DisplayIcon") as string,
+                            k.GetValue("QuietUninstallString") as string));
                     }
                     catch { /* one unreadable entry must not hide the others */ }
                 }

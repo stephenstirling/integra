@@ -95,7 +95,7 @@ public sealed class InstallerService
                 ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
                 ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
                 ".exe" when entry.Tool is not null => await InstallToolAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                _ => await RunSetupAsync(entry, release, file, fileName, ext, silent, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, stage, ct).ConfigureAwait(false),
             };
         }
         finally
@@ -343,8 +343,15 @@ public sealed class InstallerService
     // ----- setup exe / msi -----
 
     private static async Task<InstallRecord> RunSetupAsync(
-        CatalogEntry entry, ReleaseInfo release, string file, string fileName, string ext, bool silent, Action<string> stage, CancellationToken ct)
+        CatalogEntry entry, ReleaseInfo release, InstallRecord? existing, string file, string fileName, string ext, bool silent,
+        Action<string> stage, CancellationToken ct)
     {
+        // A copy Integra unpacked earlier (the app before it had a setup) must be closed before its folder goes.
+        if (existing is { Kind: InstallKind.Portable })
+            await EnsureStoppedAsync(entry, WithCatalogStop(entry, existing), stage, ct).ConfigureAwait(false);
+
+        // The suite's own setups always run quietly: they ask nothing Integra doesn't already know.
+        silent = silent || (!entry.IsThirdParty && entry.SilentArgs.Length > 0);
         stage(silent ? "Installing…" : "Waiting for setup…");
         // Silent only where the catalog knows the switches (an .msi always has them); everything else shows its own setup window.
         var psi = ext == ".msi"
@@ -368,14 +375,74 @@ public sealed class InstallerService
         if (code != 0)
             throw new UserFacingException($"The {entry.Name} setup didn't finish (exit code {code}).");
 
+        if (existing is { Kind: InstallKind.Portable })
+        {
+            stage("Removing the old copy…");
+            var oldDir = Path.Combine(AppPaths.Apps, entry.Id);
+            try { await Task.Run(() => { if (Directory.Exists(oldDir)) Directory.Delete(oldDir, recursive: true); }, ct).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* left for the next update; the new install works regardless */ }
+        }
+
+        // Windows' installed-programs list says where the setup put the app, so Open works and the next update can close it.
+        stage("Finishing…");
+        var found = entry.Detect is null
+            ? new Dictionary<string, InstallRecord>()
+            : await InstalledAppDetector.DetectAsync(new[] { entry }, ct).ConfigureAwait(false);
+        found.TryGetValue(entry.Id, out var seen);
+
         return new InstallRecord
         {
             Id = entry.Id,
             Kind = InstallKind.Installer,
             Version = release.Version,
+            Path = seen?.Path,
+            ExeName = seen?.ExeName,
+            StopCommand = entry.StopCommand.Length > 0 ? entry.StopCommand : null,
             AssetName = fileName,
             InstalledAt = DateTimeOffset.UtcNow,
         };
+    }
+
+    /// <summary><paramref name="record"/> with the catalog's stop command when it has none of its own.</summary>
+    private static InstallRecord WithCatalogStop(CatalogEntry entry, InstallRecord record) =>
+        record.StopCommand is { Length: > 0 } || entry.StopCommand.Length == 0
+            ? record
+            : new InstallRecord
+            {
+                Id = record.Id, Kind = record.Kind, Version = record.Version, Path = record.Path,
+                ExeName = record.ExeName, StopCommand = entry.StopCommand, AssetName = record.AssetName,
+                InstalledAt = record.InstalledAt,
+            };
+
+    /// <summary>
+    /// Runs the uninstaller a suite app's setup registered (Inno Setup's QuietUninstallString) without windows, and
+    /// waits until its program file is gone. False when Windows lists no quiet uninstaller for it.
+    /// </summary>
+    private static async Task<bool> RunQuietUninstallAsync(CatalogEntry entry, InstallRecord record, Action<string> stage, CancellationToken ct)
+    {
+        var program = InstalledAppDetector.MatchProgram(InstalledAppDetector.RuleFor(entry), await Task.Run(InstalledAppDetector.ReadRegistry, ct).ConfigureAwait(false));
+        if (program?.QuietUninstallString is not { Length: > 0 } command) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(command.Trim(), "^\"([^\"]+)\"\\s*(.*)$");
+        if (!match.Success || !File.Exists(match.Groups[1].Value)) return false;
+
+        stage("Removing…");
+        var psi = new ProcessStartInfo(match.Groups[1].Value, $"{match.Groups[2].Value} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART".Trim())
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using (var proc = Process.Start(psi) ?? throw new UserFacingException($"Windows didn't start {entry.Name}'s uninstaller."))
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+
+        // Inno's uninstaller hands over to a copy of itself and returns at once, so wait for the program to go.
+        var until = DateTime.UtcNow + TimeSpan.FromMinutes(3);
+        while (record.Path is { Length: > 0 } exe && File.Exists(exe))
+        {
+            if (DateTime.UtcNow > until)
+                throw new UserFacingException($"{entry.Name}'s uninstaller didn't finish. Remove it from Settings > Apps > Installed apps.");
+            await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+        }
+        return true;
     }
 
     // ----- command-line tools (Vencord) -----
@@ -588,6 +655,8 @@ public sealed class InstallerService
             case InstallKind.Installer when !string.IsNullOrEmpty(record.WingetId):
                 stage("Removing with winget…");
                 await Winget.UninstallAsync(record.WingetId, entry.Name, ct).ConfigureAwait(false);
+                break;
+            case InstallKind.Installer when !entry.IsThirdParty && await RunQuietUninstallAsync(entry, record, stage, ct).ConfigureAwait(false):
                 break;
             default:
                 // Integra didn't install this one, so Windows' own list is the right place to remove it.
