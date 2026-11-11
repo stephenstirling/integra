@@ -36,8 +36,6 @@
                             <ColumnDefinition Width="38" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0"
@@ -48,27 +46,27 @@
                         <Image Grid.Column="1" Source="{x:Bind ListIcon}" Width="38" Height="38"
                                VerticalAlignment="Center" />
 
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
                             <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}"
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextTrimming="CharacterEllipsis" />
+                                       TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                                <Border Background="{x:Bind ChipBrush, Mode=OneWay}"
+                                        CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="4"
+                                            VerticalAlignment="Center" Visibility="{x:Bind IsThirdParty}">
+                                    <Ellipse Width="8" Height="8" Fill="{ThemeResource SystemFillColorCautionBrush}" />
+                                    <TextBlock Text="Third party" FontSize="11"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </StackPanel>
 
-                        <Border Grid.Column="3" Background="{x:Bind ChipBrush, Mode=OneWay}"
-                                CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11" />
-                        </Border>
-
-                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4"
-                                    VerticalAlignment="Center" Visibility="{x:Bind IsThirdParty}">
-                            <Ellipse Width="9" Height="9" Fill="{ThemeResource SystemFillColorCautionBrush}" />
-                            <TextBlock Text="Third party" FontSize="11"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-
-                        <Button Grid.Column="5" VerticalAlignment="Center" MinWidth="66" Padding="10,5"
+                        <Button Grid.Column="3" VerticalAlignment="Center" MinWidth="66" Padding="10,5"
                                 Content="{x:Bind ListActionText, Mode=OneWay}"
                                 IsEnabled="{x:Bind ListActionEnabled, Mode=OneWay}"
                                 Click="ListAction_Click"

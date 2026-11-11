@@ -191,11 +191,28 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         try
         {
+            // An app installed by its own setup has no path of its own, so Open needs the program file found again.
+            var lostPath = _allItems.Where(a => a.Record is { Kind: InstallKind.Installer, IsDetected: false } r && (r.Path is null || !File.Exists(r.Path))).ToList();
             var missing = _allItems.Where(a => a.Record is null).ToList();
-            if (missing.Count == 0) return;
-            var found = await InstalledAppDetector.DetectAsync(missing.Select(a => a.Entry), CancellationToken.None);
+            if (missing.Count + lostPath.Count == 0) return;
+            var found = await InstalledAppDetector.DetectAsync(missing.Concat(lostPath).Select(a => a.Entry), CancellationToken.None);
             foreach (var item in missing)
                 if (found.TryGetValue(item.Id, out var record)) item.Record = record;
+            foreach (var item in lostPath)
+            {
+                if (!found.TryGetValue(item.Id, out var seen) || seen.Path is not { Length: > 0 } || item.Record is not { } own) continue;
+                if (seen.Kind == InstallKind.Msix)
+                {
+                    own.Kind = InstallKind.Msix;
+                    own.PackageName = seen.PackageName;
+                    own.PackageFullName = seen.PackageFullName;
+                    own.LaunchTarget = seen.LaunchTarget;
+                }
+                own.Path = seen.Path;
+                own.ExeName = seen.ExeName;
+                _store.Set(own);
+                item.Record = own;
+            }
         }
         catch
         {
