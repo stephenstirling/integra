@@ -447,11 +447,15 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
     }
 
+    /// <summary>A setup program only runs unattended when the catalog knows its silent switches; otherwise it needs the person.</summary>
+    private static bool CanUpdateUnattended(AppItem item) =>
+        item.Record?.Kind != InstallKind.Installer || item.Entry.SilentArgs.Length > 0;
+
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
         var candidates = Updatable.ToList()
-            .Where(item => !automatic || (item.Record?.Kind != InstallKind.Installer && !item.IsThirdParty && !item.IsDetected))
+            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsThirdParty && !item.IsDetected))
             .ToList();
         if (candidates.Count == 0) return;
 

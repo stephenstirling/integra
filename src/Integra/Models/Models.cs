@@ -39,6 +39,11 @@ public sealed class CatalogEntry
 
     /// <summary>Command-line switches that make this app's setup program (.exe) install without windows (NSIS "/S", Inno "/VERYSILENT"). Empty means its setup is interactive.</summary>
     public string SilentArgs { get; init; } = "";
+    /// <summary>
+    /// How to close the app before an update when its release has no integra-app.json to say so ("Scripta.exe --quit"):
+    /// the app's exe plus plain switches, run from where the app is installed.
+    /// </summary>
+    public string StopCommand { get; init; } = "";
     /// <summary>Set for apps that are a command-line tool rather than an installed program.</summary>
     public ToolSpec? Tool { get; init; }
     /// <summary>What the app can be the default for, in plain words ("PDF files"). Empty means no Set as default button.</summary>

@@ -41,7 +41,11 @@
     "repo": "scripta",
     "order": 4,
     "icon": "ms-appx:///Assets/Apps/scripta.png",
-    "defaultFor": "PDF files"
+    "defaultFor": "PDF files",
+    "preferExtension": ".exe",
+    "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER",
+    "stopCommand": "Scripta.exe --quit",
+    "detect": { "displayName": "Scripta", "publisher": "Stephen Stirling", "exeName": "Scripta.exe" }
   },
   {
     "id": "arca",
