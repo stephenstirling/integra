@@ -20,6 +20,8 @@
     "repo": "capta",
     "order": 2,
     "icon": "ms-appx:///Assets/Apps/capta.png",
+    "preferExtension": ".exe",
+    "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
     "detect": {
       "packageName": "StephenStirling.Capta"
     }
