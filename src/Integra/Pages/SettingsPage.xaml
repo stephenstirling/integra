@@ -20,6 +20,10 @@
 
             <StackPanel Spacing="6">
                 <TextBlock Text="Updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="AutoSelfSwitch" Header="Update Integra automatically"
+                              OnContent="On" OffContent="Off" Toggled="AutoSelfSwitch_Toggled" />
+                <TextBlock Text="Downloads the official installer from GitHub, checks its SHA-256, installs it quietly and restarts Integra. Copies run from a build folder are never updated this way."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <ToggleSwitch x:Name="AutoSwitch" Header="Automatically keep apps up to date"
                               OnContent="On" OffContent="Off" Toggled="AutoSwitch_Toggled" />
                 <TextBlock Text="When this is off, Integra only tells you that an update exists. Apps that need their own setup program are never updated without you."

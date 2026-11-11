@@ -47,3 +47,5 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Run]
 Filename: "{app}\Integra.exe"; Description: "Open Integra"; Flags: nowait postinstall skipifsilent
+; A silent run is an automatic update: bring Integra back so it keeps running in the tray.
+Filename: "{app}\Integra.exe"; Flags: nowait; Check: WizardSilent

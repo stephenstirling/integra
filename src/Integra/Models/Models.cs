@@ -192,6 +192,8 @@ public sealed class AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
     public bool AutoUpdate { get; set; } = false;
+    /// <summary>Install a newer Integra by itself when one is published (installed copies only, never a build folder).</summary>
+    public bool AutoUpdateIntegra { get; set; } = true;
     /// <summary>12 or 24.</summary>
     public int CheckIntervalHours { get; set; } = 24;
     /// <summary>False hides the third-party section and skips checking those repositories.</summary>

@@ -20,6 +20,7 @@ public sealed partial class SettingsPage : Page
         _loading = true;
         ThemeBox.SelectedIndex = (int)s.Theme;
         AutoSwitch.IsOn = s.AutoUpdate;
+        AutoSelfSwitch.IsOn = s.AutoUpdateIntegra;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
         ThirdPartySwitch.IsOn = s.ShowThirdParty;
         StartupSwitch.IsOn = s.StartWithWindows;
@@ -62,6 +63,13 @@ public sealed partial class SettingsPage : Page
         if (_loading || ThemeBox.SelectedIndex < 0) return;
         var choice = (ThemeChoice)ThemeBox.SelectedIndex;
         App.Suite.Settings.Update(s => s.Theme = choice);
+    }
+
+    private void AutoSelfSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = AutoSelfSwitch.IsOn;
+        App.Suite.Settings.Update(s => s.AutoUpdateIntegra = on);
     }
 
     private void AutoSwitch_Toggled(object sender, RoutedEventArgs e)
