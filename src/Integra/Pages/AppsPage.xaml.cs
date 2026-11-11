@@ -148,6 +148,11 @@ public sealed partial class AppsPage : Page
 
     private static AppItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as AppItem;
 
+    private void DismissError_Click(InfoBar sender, object args)
+    {
+        if (ItemOf(sender) is { } item) item.ActionError = null;
+    }
+
     private async void ListAction_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is { } item)

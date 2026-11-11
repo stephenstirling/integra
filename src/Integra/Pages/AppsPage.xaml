@@ -161,7 +161,7 @@
                                      Value="{x:Bind ProgressPercent, Mode=OneWay}" Maximum="100" />
                     </StackPanel>
 
-                    <InfoBar Severity="Error" IsOpen="{x:Bind HasError, Mode=OneWay}" IsClosable="False"
+                    <InfoBar Severity="Error" IsOpen="{x:Bind HasError, Mode=OneWay}" IsClosable="True" CloseButtonClick="DismissError_Click"
                              Title="That didn't work" Message="{x:Bind ErrorText, Mode=OneWay}"
                              Margin="0,0,0,14" />
 
