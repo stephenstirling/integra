@@ -209,7 +209,10 @@ public sealed class AppItem : INotifyPropertyChanged
     public string LatestVersionText => _latest is not null ? _latest.Tag :
         _check switch
         {
+            // GitHub answers a private repository the same way as one with no releases, so without a token say both.
+            CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > Private repositories",
             CheckState.NoRelease => "No release published yet",
+            CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > Private repositories",
             CheckState.Failed => "Couldn't check",
             _ => "Not checked yet",
         };
