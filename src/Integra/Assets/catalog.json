@@ -7,6 +7,8 @@
     "repo": "ocula",
     "order": 1,
     "icon": "ms-appx:///Assets/Apps/ocula.png",
+    "preferExtension": ".exe",
+    "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
     "detect": {
       "packageName": "StephenStirling.Ocula"
     },
