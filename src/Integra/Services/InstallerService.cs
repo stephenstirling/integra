@@ -79,10 +79,21 @@ public sealed class InstallerService
 
         // Only the plain file name is used, never a path from the release.
         var fileName = Path.GetFileName(asset.Name);
-        var file = Path.Combine(AppPaths.Downloads, entry.Id, fileName);
+        var file = FreeDownloadPath(Path.Combine(AppPaths.Downloads, entry.Id, fileName));
 
         stage("Downloading…");
-        var actualSha = await GitHubReleaseClient.DownloadAsync(asset, file, download, ct).ConfigureAwait(false);
+        string actualSha;
+        try
+        {
+            actualSha = await GitHubReleaseClient.DownloadAsync(asset, file, download, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            // Say which file, since the system's own message may not.
+            throw new UserFacingException(
+                $"Windows wouldn't let Integra save {fileName} in {Path.GetDirectoryName(file)} ({ex.Message.TrimEnd('.')}). " +
+                "Close anything that has it open (a setup window from an earlier try, antivirus), or delete that folder, then try again.", ex);
+        }
 
         try
         {
@@ -101,6 +112,25 @@ public sealed class InstallerService
         finally
         {
             TryDelete(file);
+        }
+    }
+
+    /// <summary>
+    /// Where this attempt's download goes. A file of the same name left by an earlier attempt is removed; if it can't
+    /// be (its setup program is still open, or a scanner holds it), this attempt gets a fresh name instead of failing.
+    /// </summary>
+    public static string FreeDownloadPath(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".part")) File.Delete(path + ".part");
+            return path;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            var folder = Path.GetDirectoryName(path)!;
+            return Path.Combine(folder, Guid.NewGuid().ToString("N")[..8] + "-" + Path.GetFileName(path));
         }
     }
 
@@ -370,6 +400,10 @@ public sealed class InstallerService
         catch (System.ComponentModel.Win32Exception)
         {
             throw new UserFacingException("The setup was cancelled or couldn't start.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            throw new UserFacingException($"Windows wouldn't start {fileName} ({ex.Message.TrimEnd('.')}). Check that antivirus isn't blocking it, then try again.", ex);
         }
 
         if (code != 0)
