@@ -38,6 +38,10 @@ public sealed class SelfUpdateService
     {
         Directory.CreateDirectory(AppPaths.Downloads);
         var path = Path.Combine(AppPaths.Downloads, update.Installer.Name);
+        foreach (var stale in Directory.EnumerateFiles(AppPaths.Downloads, "Integra-*-win-x64-setup.exe"))
+        {
+            try { File.Delete(stale); } catch { /* in use or read-only: leave it */ }
+        }
         await GitHubReleaseClient.DownloadAsync(update.Installer, path, progress, ct).ConfigureAwait(false);
         return path;
     }

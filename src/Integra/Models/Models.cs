@@ -191,7 +191,10 @@ public sealed class AppSettings
 {
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
-    public bool AutoUpdate { get; set; } = false;
+    /// <summary>Install newer app releases by itself (apps that are running are skipped until closed).</summary>
+    public bool AutoUpdate { get; set; } = true;
+    /// <summary>Set once the on-by-default change has been applied to a settings file saved before it existed.</summary>
+    public bool AutoUpdateDefaultApplied { get; set; }
     /// <summary>Install a newer Integra by itself when one is published (installed copies only, never a build folder).</summary>
     public bool AutoUpdateIntegra { get; set; } = true;
     /// <summary>12 or 24.</summary>

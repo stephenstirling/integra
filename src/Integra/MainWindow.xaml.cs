@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window
 
         await CheckSelfUpdateAsync();
 
-        // Integra is often left running in the tray. Look again every few hours, and retry a held-back
+        // Integra is often left running in the tray. Look again at the configured interval, and retry a held-back
         // automatic update every few minutes so it lands soon after the suite goes idle.
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMinutes(5);
@@ -61,11 +61,10 @@ public sealed partial class MainWindow : Window
     }
 
     private bool _selfUpdating;
-    private DateTimeOffset _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(SelfCheckHours);
+    private DateTimeOffset _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(App.Suite.Settings.Current.CheckIntervalHours);
     private int _consecutiveCheckFailures;
     private readonly SelfUpdateBackoff _backoff = new();
 
-    private const int SelfCheckHours = 6;
     private const int CheckFailuresBeforeWarning = 3;
 
     /// <summary>A copy run from a build folder (bin\x64\...) is a developer build; the installer would overwrite the build output.</summary>
@@ -86,7 +85,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Independent of the app-catalog checks: a GitHub outage must never block startup.</summary>
     private async Task CheckSelfUpdateAsync()
     {
-        _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(SelfCheckHours);
+        _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(App.Suite.Settings.Current.CheckIntervalHours);
         try
         {
             _availableSelfUpdate = await _selfUpdate.CheckAsync();

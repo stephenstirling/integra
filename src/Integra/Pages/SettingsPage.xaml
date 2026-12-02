@@ -26,7 +26,7 @@
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <ToggleSwitch x:Name="AutoSwitch" Header="Automatically keep apps up to date"
                               OnContent="On" OffContent="Off" Toggled="AutoSwitch_Toggled" />
-                <TextBlock Text="When this is off, Integra only tells you that an update exists. When it is on, an app that is running is skipped and updated after you close it; Integra never closes an app for an automatic update. Apps that need their own setup program are never updated without you."
+                <TextBlock Text="When this is off, Integra only tells you that an update exists. When it is on, an app that is running is skipped and updated after you close it; Integra never closes an app for an automatic update. Apps that need their own setup wizard, and apps Integra only detected, are never updated without you."
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <ComboBox x:Name="IntervalBox" Header="Check for updates every" MinWidth="200" Margin="0,8,0,0"
                           SelectionChanged="IntervalBox_SelectionChanged">

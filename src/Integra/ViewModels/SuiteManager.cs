@@ -482,7 +482,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         if (_updatingAll) return;
         var eligible = Updatable.ToList()
-            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsThirdParty && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
+            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
         var waiting = automatic
             ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning)).ToList()
@@ -508,7 +508,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _batchCurrent++;
                 _currentBatchName = item.Name;
                 Notify();
-                await InstallOrUpdateAsync(item);
+                await InstallOrUpdateAsync(item, silent: automatic);
                 if (item.ActionError is null) _batchSucceeded++;
                 else
                 {
