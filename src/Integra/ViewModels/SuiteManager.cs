@@ -520,7 +520,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 else
                 {
                     _batchFailed++;
-                    if (automatic) _autoFailed.Add(AutoKey(item));
+                    // An app that merely refused to close (a recording in progress) is worth trying again on the next pass.
+                    if (automatic && item.ActionError?.Contains("still running", StringComparison.OrdinalIgnoreCase) != true)
+                        _autoFailed.Add(AutoKey(item));
                 }
                 _batchCompleted++;
                 Notify();
@@ -536,9 +538,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
     }
 
-    /// <summary>A background app whose release says how to close it can be stopped and started again without the person.</summary>
+    /// <summary>A background app that knows how to close itself, and whose program file Integra can find, can be stopped and started again without the person.</summary>
     private static bool CanRestartForUpdate(AppItem item) =>
-        item.Entry.RunsInBackground && item.Record?.StopCommand is { Length: > 0 };
+        item.Entry.RunsInBackground
+        && (item.Record?.StopCommand is { Length: > 0 } || item.Entry.StopCommand.Length > 0)
+        && item.Record?.Path is { Length: > 0 };
 
     private static string AutoKey(AppItem item) => item.Id + "@" + item.Latest?.Version;
 
