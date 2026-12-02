@@ -24,6 +24,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private bool _checking;
     private string? _checkMessage;
     private bool _updatingAll;
+    /// <summary>"id@version" of releases an unattended install already failed on; retried only by the person.</summary>
+    private readonly HashSet<string> _autoFailed = new(StringComparer.OrdinalIgnoreCase);
     private int _batchCurrent;
     private int _batchTotal;
     private int _batchCompleted;
@@ -48,6 +50,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public bool IsChecking { get => _checking; private set { _checking = value; Notify(); } }
     public bool CanCheck => !_checking;
+
+    /// <summary>True while any install, update or rollback is running; Integra must not restart itself then.</summary>
+    public bool IsBusy => _updatingAll || _gate.CurrentCount == 0 || Apps.Any(a => a.IsBusy);
     public bool HasUpdates => Updatable.Count > 0;
     public bool NoUpdates => Updatable.Count == 0 && SuppressedUpdates.Count == 0 && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
     public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
@@ -92,7 +97,12 @@ public sealed class SuiteManager : INotifyPropertyChanged
         // Re-check while the window stays open (cheap: just compares timestamps).
         _timer = ui.CreateTimer();
         _timer.Interval = TimeSpan.FromMinutes(15);
-        _timer.Tick += async (_, _) => { if (IsCheckDue() && !_checking) await CheckNowAsync(); };
+        _timer.Tick += async (_, _) =>
+        {
+            if (_checking) return;
+            if (IsCheckDue()) await CheckNowAsync();
+            else if (_settings.Current.AutoUpdate && Updatable.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
+        };
         _timer.Start();
     }
 
@@ -471,10 +481,16 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
-        var candidates = Updatable.ToList()
-            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsThirdParty && !item.IsDetected))
+        var eligible = Updatable.ToList()
+            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsThirdParty && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
-        if (candidates.Count == 0) return;
+        var waiting = automatic
+            ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning)).ToList()
+            : new List<AppItem>();
+        var candidates = eligible.Except(waiting).ToList();
+        if (automatic && waiting.Count > 0)
+            _updateBatchMessage = "Will update " + string.Join(", ", waiting.Select(a => a.Name)) + " once closed.";
+        if (candidates.Count == 0) { if (waiting.Count > 0) Notify(); return; }
 
         _updatingAll = true;
         _batchCurrent = 0;
@@ -494,7 +510,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 Notify();
                 await InstallOrUpdateAsync(item);
                 if (item.ActionError is null) _batchSucceeded++;
-                else _batchFailed++;
+                else
+                {
+                    _batchFailed++;
+                    if (automatic) _autoFailed.Add(AutoKey(item));
+                }
                 _batchCompleted++;
                 Notify();
             }
@@ -503,9 +523,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
         {
             _updatingAll = false;
             _updateBatchMessage = UpdateBatchSummary.Format(_batchSucceeded, _batchFailed);
+            if (automatic && waiting.Count > 0)
+                _updateBatchMessage += " " + string.Join(", ", waiting.Select(a => a.Name)) + " will update once closed.";
             Notify();
         }
     }
+
+    private static string AutoKey(AppItem item) => item.Id + "@" + item.Latest?.Version;
 
     public async Task RollbackAsync(VersionHistoryItem historyItem)
     {

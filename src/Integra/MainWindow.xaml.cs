@@ -52,68 +52,155 @@ public sealed partial class MainWindow : Window
 
         await CheckSelfUpdateAsync();
 
-        // Integra is often left running in the tray, so look again every few hours.
+        // Integra is often left running in the tray. Look again every few hours, and retry a held-back
+        // automatic update every few minutes so it lands soon after the suite goes idle.
         var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = TimeSpan.FromHours(6);
-        timer.Tick += async (_, _) => { if (!_selfUpdating) await CheckSelfUpdateAsync(); };
+        timer.Interval = TimeSpan.FromMinutes(5);
+        timer.Tick += async (_, _) => await SelfUpdateTickAsync();
         timer.Start();
     }
 
     private bool _selfUpdating;
+    private DateTimeOffset _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(SelfCheckHours);
+    private int _consecutiveCheckFailures;
+    private readonly SelfUpdateBackoff _backoff = new();
+
+    private const int SelfCheckHours = 6;
+    private const int CheckFailuresBeforeWarning = 3;
 
     /// <summary>A copy run from a build folder (bin\x64\...) is a developer build; the installer would overwrite the build output.</summary>
     private static bool RunsFromBuildFolder() =>
         AppContext.BaseDirectory.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
 
+    private bool AutoApplies => App.Suite.Settings.Current.AutoUpdateIntegra && !RunsFromBuildFolder();
+
+    private async Task SelfUpdateTickAsync()
+    {
+        if (_selfUpdating) return;
+        if (_availableSelfUpdate is not null && AutoApplies)
+            await TryAutoApplyAsync();
+        else if (DateTimeOffset.UtcNow >= _nextSelfCheck)
+            await CheckSelfUpdateAsync();
+    }
+
     /// <summary>Independent of the app-catalog checks: a GitHub outage must never block startup.</summary>
     private async Task CheckSelfUpdateAsync()
     {
+        _nextSelfCheck = DateTimeOffset.UtcNow.AddHours(SelfCheckHours);
         try
         {
             _availableSelfUpdate = await _selfUpdate.CheckAsync();
-            if (_availableSelfUpdate is null) return;
-
-            if (App.Suite.Settings.Current.AutoUpdateIntegra && !RunsFromBuildFolder())
+            _consecutiveCheckFailures = 0;
+            if (_availableSelfUpdate is null)
             {
-                SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
-                SelfUpdateInfoBar.Title = $"Updating Integra to {_availableSelfUpdate.Release.Version}";
-                SelfUpdateInfoBar.ActionButton = null;
-                SelfUpdateInfoBar.IsOpen = true;
-                await ApplySelfUpdateAsync();
+                if (!_selfUpdating) SelfUpdateInfoBar.IsOpen = false;
                 return;
             }
 
-            SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
-            SelfUpdateInfoBar.Title = $"Integra {_availableSelfUpdate.Release.Version} is available";
-            SelfUpdateInfoBar.Message = $"You're running {AppInfo.Version}. Download and verify the official GitHub installer, then install it.";
-            var button = new Button { Content = "Download and install" };
-            button.Click += SelfUpdate_Click;
-            SelfUpdateInfoBar.ActionButton = button;
-            SelfUpdateInfoBar.IsOpen = true;
+            if (AutoApplies)
+            {
+                await TryAutoApplyAsync();
+                return;
+            }
+
+            ShowManualOffer();
         }
         catch (Exception ex)
         {
+            _consecutiveCheckFailures++;
             System.Diagnostics.Debug.WriteLine($"Integra self-update check failed: {ex.Message}");
+
+            // A missing asset or digest won't fix itself and says what is wrong; a network blip is only worth showing if it persists.
+            if (ex is UserFacingException || _consecutiveCheckFailures >= CheckFailuresBeforeWarning)
+                ShowError("Integra can't check for updates",
+                    ex is UserFacingException ? ex.Message : "GitHub couldn't be reached, or the saved GitHub token no longer works. Integra will keep trying.");
         }
+    }
+
+    private void ShowManualOffer()
+    {
+        var update = _availableSelfUpdate!;
+        SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
+        SelfUpdateInfoBar.Title = $"Integra {update.Release.Version} is available";
+        SelfUpdateInfoBar.Message = $"You're running {AppInfo.Version}. Download and verify the official GitHub installer, then install it.";
+        var button = new Button { Content = "Download and install" };
+        button.Click += SelfUpdate_Click;
+        SelfUpdateInfoBar.ActionButton = button;
+        SelfUpdateInfoBar.IsOpen = true;
+    }
+
+    private void ShowError(string title, string message, bool offerRetry = false)
+    {
+        SelfUpdateInfoBar.Severity = InfoBarSeverity.Error;
+        SelfUpdateInfoBar.Title = title;
+        SelfUpdateInfoBar.Message = message;
+        if (offerRetry)
+        {
+            var retry = new Button { Content = "Try again" };
+            retry.Click += async (_, _) =>
+            {
+                _backoff.Reset();
+                retry.IsEnabled = false;
+                await ApplySelfUpdateAsync(automatic: false);
+            };
+            SelfUpdateInfoBar.ActionButton = retry;
+        }
+        else
+        {
+            SelfUpdateInfoBar.ActionButton = null;
+        }
+        SelfUpdateInfoBar.IsOpen = true;
+    }
+
+    /// <summary>Applies a pending update only when no install is running and the version isn't in a failure back-off.</summary>
+    private async Task TryAutoApplyAsync()
+    {
+        var update = _availableSelfUpdate;
+        if (update is null || _selfUpdating) return;
+
+        if (!_backoff.ShouldAttempt(update.Release.Version, DateTimeOffset.UtcNow)) return;
+
+        if (App.Suite.IsBusy)
+        {
+            SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
+            SelfUpdateInfoBar.Title = $"Integra {update.Release.Version} will install when updates finish";
+            SelfUpdateInfoBar.Message = "Integra is busy installing apps and will restart afterwards.";
+            SelfUpdateInfoBar.ActionButton = null;
+            SelfUpdateInfoBar.IsOpen = true;
+            return;
+        }
+
+        SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
+        SelfUpdateInfoBar.Title = $"Updating Integra to {update.Release.Version}";
+        SelfUpdateInfoBar.ActionButton = null;
+        SelfUpdateInfoBar.IsOpen = true;
+        await ApplySelfUpdateAsync(automatic: true);
     }
 
     private async void SelfUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button) button.IsEnabled = false;
-        await ApplySelfUpdateAsync();
+        await ApplySelfUpdateAsync(automatic: false);
     }
 
-    private async Task ApplySelfUpdateAsync()
+    private async Task ApplySelfUpdateAsync(bool automatic)
     {
         if (_availableSelfUpdate is null || _selfUpdating) return;
-        _selfUpdating = true;
+        var update = _availableSelfUpdate;
 
+        if (!automatic && App.Suite.IsBusy)
+        {
+            ShowError("Integra is busy", "Wait for the running install or update to finish, then try again.", offerRetry: true);
+            return;
+        }
+
+        _selfUpdating = true;
         try
         {
             SelfUpdateInfoBar.Message = "Downloading and verifying the installer…";
             var progress = new Progress<double>(value =>
-                SelfUpdateInfoBar.Message = $"Downloading Integra {_availableSelfUpdate.Release.Version}: {value:P0}");
-            var installer = await _selfUpdate.DownloadInstallerAsync(_availableSelfUpdate, progress);
+                SelfUpdateInfoBar.Message = $"Downloading Integra {update.Release.Version}: {value:P0}");
+            var installer = await _selfUpdate.DownloadInstallerAsync(update, progress);
             SelfUpdateInfoBar.Message = "Verified. Starting the Integra installer…";
 
             Process.Start(new ProcessStartInfo
@@ -129,12 +216,12 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            SelfUpdateInfoBar.Severity = InfoBarSeverity.Error;
-            SelfUpdateInfoBar.Title = "Integra couldn't update";
-            SelfUpdateInfoBar.Message = ex is UserFacingException ? ex.Message : "The installer couldn't be started. Integra is still running.";
-            SelfUpdateInfoBar.ActionButton = null;
-            SelfUpdateInfoBar.IsOpen = true;
             _selfUpdating = false;
+            if (automatic) _backoff.RecordFailure(update.Release.Version, DateTimeOffset.UtcNow);
+            var reason = ex is UserFacingException ? ex.Message : "The installer couldn't be downloaded or started. Integra is still running.";
+            ShowError("Integra couldn't update",
+                automatic ? reason + " Integra will try again later." : reason,
+                offerRetry: true);
         }
     }
 
