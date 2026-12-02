@@ -43,6 +43,17 @@ public sealed class SelfUpdateService
             try { File.Delete(stale); } catch { /* in use or read-only: leave it */ }
         }
         await GitHubReleaseClient.DownloadAsync(update.Installer, path, progress, ct).ConfigureAwait(false);
+        try
+        {
+            if (Environment.ProcessPath is not { Length: > 0 } running)
+                throw new UserFacingException("Integra can't find its own program file to compare signatures, so it won't run the installer.");
+            SignatureVerifier.RequireSameSigner(path, running);
+        }
+        catch
+        {
+            try { File.Delete(path); } catch { /* leave it */ }
+            throw;
+        }
         return path;
     }
 

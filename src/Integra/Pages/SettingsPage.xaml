@@ -22,7 +22,7 @@
                 <TextBlock Text="Updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <ToggleSwitch x:Name="AutoSelfSwitch" Header="Update Integra automatically"
                               OnContent="On" OffContent="Off" Toggled="AutoSelfSwitch_Toggled" />
-                <TextBlock Text="Downloads the official installer from GitHub, checks its SHA-256, installs it quietly and restarts Integra. On by default. It waits until Integra has finished any install or update, and after a failure it waits longer before trying again. Copies run from a build folder are never updated this way."
+                <TextBlock Text="Downloads the official installer from GitHub, checks its SHA-256, checks it is signed by the same certificate as this copy of Integra, installs it quietly and restarts Integra minimized. On by default. It waits until Integra has finished any install or update, and after a failure it waits longer before trying again. Copies run from a build folder are never updated this way."
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <ToggleSwitch x:Name="AutoSwitch" Header="Automatically keep apps up to date"
                               OnContent="On" OffContent="Off" Toggled="AutoSwitch_Toggled" />

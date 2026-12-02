@@ -50,6 +50,32 @@ public static class SignatureVerifier
             throw new UserFacingException($"{name} is signed by a different certificate than the release says ({actual}), so Integra won't install it.");
     }
 
+    /// <summary>Thumbprint of the certificate that signed <paramref name="path"/>, or null when it carries no readable signature. Does not check the signature is valid; use <see cref="RequireSigner"/> for that.</summary>
+    public static string? GetSignerThumbprint(string path)
+    {
+        try
+        {
+            using var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+            return cert.Thumbprint;
+        }
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Throws unless <paramref name="candidatePath"/> is validly signed by the same certificate as <paramref name="trustedPath"/>.
+    /// Pins an update to the signer of the copy already running, so a release published by someone else can't replace it.
+    /// </summary>
+    public static void RequireSameSigner(string candidatePath, string trustedPath)
+    {
+        var trusted = GetSignerThumbprint(trustedPath);
+        if (trusted is null)
+            throw new UserFacingException($"{Path.GetFileName(trustedPath)} isn't signed, so Integra can't tell whether {Path.GetFileName(candidatePath)} comes from the same publisher. Install the official signed release instead.");
+        RequireSigner(candidatePath, trusted);
+    }
+
     private static int WinVerify(string path)
     {
         var fileInfo = new WINTRUST_FILE_INFO
