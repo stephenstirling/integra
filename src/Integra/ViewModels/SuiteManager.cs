@@ -416,7 +416,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         finally { item.EndWork(); _gate.Release(); RebuildUpdatable(); }
     }
 
-    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false)
+    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool restartIfRunning = false)
     {
         if (item.Entry.IsWebOnly && item.Record is null)
         {
@@ -444,6 +444,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
             var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
             var previous = item.IsDetected ? null : item.Record;
+            var wasRunning = restartIfRunning && previous?.ExeName is { Length: > 0 } running && AppStopper.IsRunning(running);
             var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent);
             record.History = previous?.History?.ToList() ?? new List<InstallHistoryEntry>();
             if (record.Kind == InstallKind.Portable && previous is { Kind: InstallKind.Portable, Path: { Length: > 0 } oldPath, SignerThumbprint: { Length: > 0 } oldSigner } && File.Exists(oldPath))
@@ -461,6 +462,12 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
             _store.Set(record);
             item.Record = record;
+
+            if (wasRunning)
+            {
+                try { InstallerService.Open(record, item.Entry.BackgroundLaunchArgs); }
+                catch { /* the update itself succeeded; the app starts again at the next sign-in */ }
+            }
         }
         catch (Exception ex)
         {
@@ -485,7 +492,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
         var waiting = automatic
-            ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning)).ToList()
+            ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning, CanRestartForUpdate(item))).ToList()
             : new List<AppItem>();
         var candidates = eligible.Except(waiting).ToList();
         if (automatic && waiting.Count > 0)
@@ -508,7 +515,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _batchCurrent++;
                 _currentBatchName = item.Name;
                 Notify();
-                await InstallOrUpdateAsync(item, silent: automatic);
+                await InstallOrUpdateAsync(item, silent: automatic, restartIfRunning: automatic && CanRestartForUpdate(item));
                 if (item.ActionError is null) _batchSucceeded++;
                 else
                 {
@@ -528,6 +535,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
             Notify();
         }
     }
+
+    /// <summary>A background app whose release says how to close it can be stopped and started again without the person.</summary>
+    private static bool CanRestartForUpdate(AppItem item) =>
+        item.Entry.RunsInBackground && item.Record?.StopCommand is { Length: > 0 };
 
     private static string AutoKey(AppItem item) => item.Id + "@" + item.Latest?.Version;
 

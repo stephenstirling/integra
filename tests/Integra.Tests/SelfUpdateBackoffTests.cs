@@ -73,6 +73,12 @@ public class AutoUpdateGateTests
         Assert.False(AutoUpdateGate.MustWaitForExit("Ocula.exe", _ => false));
     }
 
+    [Fact]
+    public void Restartable_background_app_never_waits()
+    {
+        Assert.False(AutoUpdateGate.MustWaitForExit("Porta.exe", _ => true, canRestart: true));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

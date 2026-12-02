@@ -574,7 +574,7 @@ public sealed class InstallerService
     public static void OpenDefaultApps(CatalogEntry entry) =>
         Process.Start(new ProcessStartInfo(DefaultAppsUri(entry)) { UseShellExecute = true });
 
-    public static void Open(InstallRecord record)
+    public static void Open(InstallRecord record, string? arguments = null)
     {
         switch (record.Kind)
         {
@@ -582,7 +582,7 @@ public sealed class InstallerService
                 Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{record.LaunchTarget}") { UseShellExecute = true });
                 break;
             case InstallKind.Portable or InstallKind.Installer when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
-                Process.Start(new ProcessStartInfo(record.Path)
+                Process.Start(new ProcessStartInfo(record.Path, arguments ?? "")
                 {
                     UseShellExecute = true,
                     WorkingDirectory = Path.GetDirectoryName(record.Path)!,

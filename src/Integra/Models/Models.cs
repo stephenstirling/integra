@@ -44,6 +44,13 @@ public sealed class CatalogEntry
     /// the app's exe plus plain switches, run from where the app is installed.
     /// </summary>
     public string StopCommand { get; init; } = "";
+    /// <summary>
+    /// True for apps that run all day (a Start menu replacement, a tray tool). An unattended update may close one with its
+    /// stop command and start it again afterwards instead of waiting for the person to quit it. Needs a stop command.
+    /// </summary>
+    public bool RunsInBackground { get; init; }
+    /// <summary>Switches for starting a <see cref="RunsInBackground"/> app again after an update so it comes up quietly ("--startup").</summary>
+    public string BackgroundLaunchArgs { get; init; } = "";
     /// <summary>Set for apps that are a command-line tool rather than an installed program.</summary>
     public ToolSpec? Tool { get; init; }
     /// <summary>What the app can be the default for, in plain words ("PDF files"). Empty means no Set as default button.</summary>
