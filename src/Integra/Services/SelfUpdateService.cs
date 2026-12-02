@@ -2,7 +2,7 @@ using Integra.Models;
 
 namespace Integra.Services;
 
-/// <summary>Checks and stages updates for Integra itself using its public GitHub Releases.</summary>
+/// <summary>Checks and stages updates for Integra itself using its GitHub Releases (the repository is private, so a saved GitHub token is required).</summary>
 public sealed class SelfUpdateService
 {
     private static readonly CatalogEntry Repository = new()
@@ -38,7 +38,22 @@ public sealed class SelfUpdateService
     {
         Directory.CreateDirectory(AppPaths.Downloads);
         var path = Path.Combine(AppPaths.Downloads, update.Installer.Name);
+        foreach (var stale in Directory.EnumerateFiles(AppPaths.Downloads, "Integra-*-win-x64-setup.exe"))
+        {
+            try { File.Delete(stale); } catch { /* in use or read-only: leave it */ }
+        }
         await GitHubReleaseClient.DownloadAsync(update.Installer, path, progress, ct).ConfigureAwait(false);
+        try
+        {
+            if (Environment.ProcessPath is not { Length: > 0 } running)
+                throw new UserFacingException("Integra can't find its own program file to compare signatures, so it won't run the installer.");
+            SignatureVerifier.RequireSameSigner(path, running);
+        }
+        catch
+        {
+            try { File.Delete(path); } catch { /* leave it */ }
+            throw;
+        }
         return path;
     }
 

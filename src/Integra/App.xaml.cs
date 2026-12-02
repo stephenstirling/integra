@@ -22,7 +22,7 @@ public partial class App : Application
         MainWindow = window;
         window.Activate();
 
-        // Only the Windows logon shortcut supplies this switch; normal launches remain visible.
+        // Supplied by the Windows logon shortcut and by the installer after a silent update; normal launches remain visible.
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
             ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(window), 6); // SW_MINIMIZE
     }

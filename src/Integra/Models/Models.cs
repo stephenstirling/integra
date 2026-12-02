@@ -44,6 +44,13 @@ public sealed class CatalogEntry
     /// the app's exe plus plain switches, run from where the app is installed.
     /// </summary>
     public string StopCommand { get; init; } = "";
+    /// <summary>
+    /// True for apps that run all day (a Start menu replacement, a tray tool). An unattended update may close one with its
+    /// stop command and start it again afterwards instead of waiting for the person to quit it. Needs a stop command.
+    /// </summary>
+    public bool RunsInBackground { get; init; }
+    /// <summary>Switches for starting a <see cref="RunsInBackground"/> app again after an update so it comes up quietly ("--startup").</summary>
+    public string BackgroundLaunchArgs { get; init; } = "";
     /// <summary>Set for apps that are a command-line tool rather than an installed program.</summary>
     public ToolSpec? Tool { get; init; }
     /// <summary>What the app can be the default for, in plain words ("PDF files"). Empty means no Set as default button.</summary>
@@ -191,7 +198,10 @@ public sealed class AppSettings
 {
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
-    public bool AutoUpdate { get; set; } = false;
+    /// <summary>Install newer app releases by itself (apps that are running are skipped until closed).</summary>
+    public bool AutoUpdate { get; set; } = true;
+    /// <summary>Set once the on-by-default change has been applied to a settings file saved before it existed.</summary>
+    public bool AutoUpdateDefaultApplied { get; set; }
     /// <summary>Install a newer Integra by itself when one is published (installed copies only, never a build folder).</summary>
     public bool AutoUpdateIntegra { get; set; } = true;
     /// <summary>12 or 24.</summary>
@@ -200,7 +210,7 @@ public sealed class AppSettings
     public bool ShowThirdParty { get; set; } = true;
     /// <summary>Register Integra in the current user's Windows startup list.</summary>
     public bool StartWithWindows { get; set; } = false;
-    /// <summary>Start minimized only when launched by Windows startup.</summary>
+    /// <summary>Start minimized when launched by Windows startup.</summary>
     public bool StartMinimized { get; set; } = false;
     /// <summary>App id to exact release version the person chose to skip.</summary>
     public Dictionary<string, string> SkippedUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);

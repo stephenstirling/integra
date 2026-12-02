@@ -35,7 +35,9 @@
     "owner": "stephenstirling",
     "repo": "porta",
     "order": 3,
-    "icon": "ms-appx:///Assets/Apps/porta.png"
+    "icon": "ms-appx:///Assets/Apps/porta.png",
+    "runsInBackground": true,
+    "backgroundLaunchArgs": "--startup"
   },
   {
     "id": "scripta",
