@@ -1,20 +1,5 @@
 [
   {
-    "id": "ocula",
-    "name": "Ocula",
-    "description": "Fast, private photo browser",
-    "owner": "stephenstirling",
-    "repo": "ocula",
-    "order": 1,
-    "icon": "ms-appx:///Assets/Apps/ocula.png",
-    "preferExtension": ".exe",
-    "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
-    "detect": {
-      "packageName": "StephenStirling.Ocula"
-    },
-    "defaultFor": "photos and images"
-  },
-  {
     "id": "capta",
     "name": "Capta",
     "description": "HDR screen capture",

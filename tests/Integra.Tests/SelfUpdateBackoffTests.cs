@@ -64,13 +64,13 @@ public class AutoUpdateGateTests
     [Fact]
     public void Running_app_must_wait()
     {
-        Assert.True(AutoUpdateGate.MustWaitForExit("Ocula.exe", name => name == "Ocula.exe"));
+        Assert.True(AutoUpdateGate.MustWaitForExit("Capta.exe", name => name == "Capta.exe"));
     }
 
     [Fact]
     public void Closed_app_can_be_updated()
     {
-        Assert.False(AutoUpdateGate.MustWaitForExit("Ocula.exe", _ => false));
+        Assert.False(AutoUpdateGate.MustWaitForExit("Capta.exe", _ => false));
     }
 
     [Fact]

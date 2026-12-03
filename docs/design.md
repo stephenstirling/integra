@@ -20,13 +20,13 @@ Fluent / WinUI 3, Mica backdrop, follows the system theme by default. There is *
 
 ```
 ┌─────────────────────────────┬──────────────────────────────────────────────┐
-│ [●] Ocula            [Open] │  [large icon]  Ocula                          │
-│     Fast, private photo…    │                Fast, private photo browser    │
+│ [●] Capta            [Open] │  [large icon]  Capta                          │
+│     HDR screen capture      │                HDR screen capture             │
 │     (Installed)             │                (Update available)             │
-│ [●] Capta         [Install] │                                              │
-│     HDR screen capture      │  Installed version   v1.1.0                   │
-│     (Not installed)         │  Latest version      v1.2.0   Release notes   │
-│ [●] Porta         [Update]  │  Path                C:\Users\…\Apps\ocula\…  │
+│ [●] Porta         [Update]  │                                              │
+│     System search and…      │  Installed version   v1.1.0                   │
+│     (Update available)      │  Latest version      v1.2.0   Release notes   │
+│ [●] Arca          [Install] │  Path                C:\Users\…\Apps\capta\…  │
 │ [●] Scripta       [Install] │                                              │
 │                             │  [ Open ] [ Update ] [ Uninstall ]            │
 └─────────────────────────────┴──────────────────────────────────────────────┘
