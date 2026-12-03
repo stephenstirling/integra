@@ -25,6 +25,8 @@ public sealed partial class SettingsPage : Page
         ThirdPartySwitch.IsOn = s.ShowThirdParty;
         StartupSwitch.IsOn = s.StartWithWindows;
         MinimizedSwitch.IsOn = s.StartMinimized;
+        TraySwitch.IsOn = s.KeepRunningInTray;
+        NotifySwitch.IsOn = s.ShowNotifications;
         try { StartupService.Apply(s.StartWithWindows, s.StartMinimized); StartupStatus.Text = ""; }
         catch (Exception ex) { StartupStatus.Text = ex.Message; }
         ShowTokenState();
@@ -95,6 +97,20 @@ public sealed partial class SettingsPage : Page
         ApplyStartupSettings();
     }
 
+    private void TraySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = TraySwitch.IsOn;
+        App.Suite.Settings.Update(s => s.KeepRunningInTray = on);
+    }
+
+    private void NotifySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = NotifySwitch.IsOn;
+        App.Suite.Settings.Update(s => s.ShowNotifications = on);
+    }
+
     private void ApplyStartupSettings()
     {
         var settings = App.Suite.Settings.Current;
@@ -102,7 +118,9 @@ public sealed partial class SettingsPage : Page
         {
             StartupService.Apply(settings.StartWithWindows, settings.StartMinimized);
             StartupStatus.Text = settings.StartWithWindows
-                ? settings.StartMinimized ? "Integra will start minimized when you sign in." : "Integra will open normally when you sign in."
+                ? settings.StartMinimized
+                    ? settings.KeepRunningInTray ? "Integra will start in the notification area when you sign in." : "Integra will start minimized when you sign in."
+                    : "Integra will open normally when you sign in."
                 : "Integra won't start automatically with Windows.";
         }
         catch (Exception ex) { StartupStatus.Text = "Couldn't update Windows startup: " + ex.Message; }

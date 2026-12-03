@@ -41,7 +41,11 @@
                               OnContent="On" OffContent="Off" Toggled="StartupSwitch_Toggled" />
                 <ToggleSwitch x:Name="MinimizedSwitch" Header="Start minimized"
                               OnContent="On" OffContent="Off" Toggled="MinimizedSwitch_Toggled" />
-                <TextBlock Text="These options apply to your Windows account only. Start minimized affects Windows logon launches, not manual launches, and minimizes Integra to the taskbar."
+                <ToggleSwitch x:Name="TraySwitch" Header="Keep running in the notification area when closed"
+                              OnContent="On" OffContent="Off" Toggled="TraySwitch_Toggled" />
+                <ToggleSwitch x:Name="NotifySwitch" Header="Show Windows notifications"
+                              OnContent="On" OffContent="Off" Toggled="NotifySwitch_Toggled" />
+                <TextBlock Text="These options apply to your Windows account only. Start minimized affects Windows logon launches, not manual launches. With the notification-area option on (the default), closing the window leaves Integra's icon by the clock so automatic updates and checks keep going; right-click the icon to check, update or exit. Notifications say when an update needs you, when automatic updates finished or failed, and when an app needs repair, once each."
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock x:Name="StartupStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
             </StackPanel>

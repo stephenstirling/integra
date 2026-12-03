@@ -41,8 +41,29 @@ public sealed partial class MainWindow : Window
         Nav.SelectedItem = AppsItem;
         ContentFrame.Navigate(typeof(AppsPage));
 
+        // Closing the window keeps Integra running in the notification area, unless that is switched off or Integra is exiting.
+        AppWindow.Closing += (_, args) =>
+        {
+            if (App.IsExiting || !App.Suite.Settings.Current.KeepRunningInTray) return;
+            args.Cancel = true;
+            AppWindow.Hide();
+        };
+        Closed += (_, _) => { if (!App.IsExiting) App.Quit(); };
+
         // Load the catalog and check GitHub (if due) after the window is up.
         _ = StartAsync();
+    }
+
+    /// <summary>Started at sign-in or after a quiet update: the window is never shown; only the tray icon appears.</summary>
+    public void StartHidden() => AppWindow.Hide();
+
+    /// <summary>Brings the window back from the tray or the taskbar and puts it in front.</summary>
+    public void ShowAndFocus()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        Activate();
     }
 
     private async Task StartAsync()
@@ -210,8 +231,7 @@ public sealed partial class MainWindow : Window
             });
 
             // Install into the directory this copy is running from, whether it came from the installer or the portable ZIP. Exit first to avoid locked binaries.
-            Close();
-            Application.Current.Exit();
+            App.Quit();
         }
         catch (Exception ex)
         {
