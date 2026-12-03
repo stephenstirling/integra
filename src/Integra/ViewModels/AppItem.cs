@@ -254,6 +254,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public bool CanOpen => !_busy && _record is not null && InstallerService.CanOpen(Entry, _record);
     public bool CanUninstall => !_busy && _record is not null;
+    public bool CanRemoveFromList => !_busy && Entry.AddedByUser;
     public string UninstallText => IsDetected ? "Manage in Windows" : "Uninstall";
     /// <summary>A missing portable executable can be repaired by safely downloading and reinstalling its latest release.</summary>
     public bool CanRepairInstallation => !_busy &&

@@ -260,6 +260,119 @@ public sealed partial class AppsPage : Page
             await Suite.RepairInstallationAsync(item);
     }
 
+    /// <summary>Search winget's catalog and add a package to Integra's list as a third-party app.</summary>
+    private async void AddFromWinget_Click(object sender, RoutedEventArgs e)
+    {
+        var query = new TextBox { PlaceholderText = "App name, for example 7-Zip or OBS", MinWidth = 380 };
+        var searchButton = new Button { Content = "Search", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var busy = new ProgressRing { IsActive = false, Width = 20, Height = 20 };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
+        var results = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 320, MinHeight = 60 };
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(query);
+        Grid.SetColumn(searchButton, 1); row.Children.Add(searchButton);
+        Grid.SetColumn(busy, 2); row.Children.Add(busy);
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = "Packages come from winget's community catalog, which checks each download against its published hash. " +
+                   "Added apps are listed with the third-party apps; Integra installs, updates and removes them through winget, " +
+                   "and never updates them by itself.",
+        });
+        panel.Children.Add(row);
+        panel.Children.Add(status);
+        panel.Children.Add(results);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Add an app from winget",
+            Content = panel,
+            PrimaryButtonText = "Add",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+        };
+        var hits = new List<Winget.SearchHit>();
+        results.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = results.SelectedIndex >= 0;
+
+        async Task SearchAsync()
+        {
+            var text = query.Text.Trim();
+            if (!Winget.IsValidQuery(text))
+            {
+                status.Text = "Type a name using letters, numbers and spaces.";
+                return;
+            }
+            searchButton.IsEnabled = false;
+            busy.IsActive = true;
+            status.Text = "Searching winget…";
+            results.Items.Clear();
+            try
+            {
+                hits = (await Winget.SearchAsync(text, CancellationToken.None)).ToList();
+                foreach (var h in hits)
+                {
+                    var already = Suite.Apps.Any(a => a.Entry.WingetId.Equals(h.Id, StringComparison.OrdinalIgnoreCase));
+                    results.Items.Add($"{h.Name}   ·   {h.Id}   ·   {h.Version}{(already ? "   (already listed)" : "")}");
+                }
+                status.Text = hits.Count == 0
+                    ? (await Winget.IsAvailableAsync(CancellationToken.None)
+                        ? "winget found nothing by that name. Try a shorter name."
+                        : "winget isn't available on this PC. Install or update \"App Installer\" from the Microsoft Store.")
+                    : $"{hits.Count} found. Pick one and click Add.";
+            }
+            catch (Exception ex)
+            {
+                status.Text = "winget couldn't search: " + ex.Message;
+            }
+            finally
+            {
+                searchButton.IsEnabled = true;
+                busy.IsActive = false;
+            }
+        }
+        searchButton.Click += async (_, _) => await SearchAsync();
+        query.KeyDown += async (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            await SearchAsync();
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || results.SelectedIndex < 0) return;
+        try
+        {
+            var added = await Suite.AddWingetAppAsync(hits[results.SelectedIndex]);
+            AppList.SelectedItem = added;
+        }
+        catch (Exception ex)
+        {
+            await new ContentDialog { XamlRoot = XamlRoot, Title = "Couldn't add the app", Content = ex.Message, CloseButtonText = "OK" }.ShowAsync();
+        }
+    }
+
+    private async void RemoveFromList_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is not { } item) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Remove {item.Name} from Integra's list?",
+            Content = item.Record is null
+                ? "You can add it again from winget at any time."
+                : $"{item.Name} stays installed; Integra just stops showing and updating it. To remove the app itself, click Uninstall first.",
+            PrimaryButtonText = "Remove from list",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary) Suite.RemoveAddedApp(item);
+    }
+
     private async void Uninstall_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;

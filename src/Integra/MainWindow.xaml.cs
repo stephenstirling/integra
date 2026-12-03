@@ -226,6 +226,14 @@ public sealed partial class MainWindow : Window
 
         if (!_backoff.ShouldAttempt(update.Release.Version, DateTimeOffset.UtcNow)) return;
 
+        // Same hours and metered-connection rule as app updates. The offer stays, so a click still installs it now.
+        if (App.Suite.AutomaticUpdatesWaitReason() is { } wait)
+        {
+            ShowManualOffer();
+            SelfUpdateInfoBar.Message += " " + wait;
+            return;
+        }
+
         if (App.Suite.IsBusy)
         {
             SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
