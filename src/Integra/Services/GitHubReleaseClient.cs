@@ -80,6 +80,82 @@ public static class GitHubReleaseClient
         }
     }
 
+    /// <summary>
+    /// How many commits the default branch has that the release tagged <paramref name="tag"/> doesn't: merged work not yet
+    /// released. Null when GitHub can't say (no access, tag missing). One small request.
+    /// </summary>
+    public static async Task<int?> GetUnreleasedCountAsync(CatalogEntry entry, string tag, CancellationToken ct = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var url = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}/compare/{Uri.EscapeDataString(tag)}...HEAD?per_page=1";
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (GitHubAccess.TokenFor(entry) is { } token && GitHubAccess.MayAttachTo(request.RequestUri!))
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
+            return ParseAheadBy(doc.RootElement);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException or JsonException) && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    internal static int? ParseAheadBy(JsonElement compare) =>
+        compare.TryGetProperty("ahead_by", out var a) && a.TryGetInt32(out var n) && n >= 0 ? n : null;
+
+    public enum ReleaseStart { Started, NeedsToken, NoPermission, NoWorkflow, Failed }
+
+    /// <summary>Name of the workflow in each of Stephen Stirling's app repositories that releases what main has merged.</summary>
+    public const string ReleaseWorkflow = "nightly-release.yml";
+
+    public static string ReleaseWorkflowPage(CatalogEntry entry) =>
+        $"https://github.com/{entry.Owner}/{entry.Repo}/actions/workflows/{ReleaseWorkflow}";
+
+    /// <summary>
+    /// Starts the app's release workflow on main now, instead of waiting for the night. Needs the saved token to have
+    /// "Actions: Read and write" on that repository; without it the caller sends the person to the workflow's page.
+    /// </summary>
+    public static async Task<ReleaseStart> StartReleaseAsync(CatalogEntry entry, CancellationToken ct = default)
+    {
+        if (entry.IsThirdParty || GitHubAccess.TokenFor(entry) is not { } token) return ReleaseStart.NeedsToken;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var url = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}/actions/workflows/{ReleaseWorkflow}/dispatches";
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent("{\"ref\":\"main\"}", System.Text.Encoding.UTF8, "application/json"),
+            };
+            if (!GitHubAccess.MayAttachTo(request.RequestUri!)) return ReleaseStart.NeedsToken;
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            return ClassifyDispatch((int)response.StatusCode);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException) && !ct.IsCancellationRequested)
+        {
+            return ReleaseStart.Failed;
+        }
+    }
+
+    /// <summary>
+    /// 204 started. 401, 403 and 404 mean the token may not run workflows there: GitHub answers 404 for what a token can't
+    /// see, so a missing workflow looks the same and is reported with it. 422 means the workflow can't be started by hand.
+    /// </summary>
+    internal static ReleaseStart ClassifyDispatch(int status) => status switch
+    {
+        204 or 200 => ReleaseStart.Started,
+        401 or 403 or 404 => ReleaseStart.NoPermission,
+        422 => ReleaseStart.NoWorkflow,
+        _ => ReleaseStart.Failed,
+    };
+
     /// <summary>The newest published, non-draft, non-prerelease release whose tag starts with <paramref name="prefix"/>. GitHub lists newest first.</summary>
     internal static ReleaseInfo? NewestWithPrefix(JsonElement releases, string prefix)
     {

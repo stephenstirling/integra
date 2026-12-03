@@ -150,6 +150,26 @@ public sealed class AppItem : INotifyPropertyChanged
         catch { /* keep the bundled tile or the neutral icon */ }
     }
     public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
+
+    private int? _unreleased;
+    /// <summary>Commits merged on main since the newest release (Stephen Stirling's apps only); null when not known.</summary>
+    public int? Unreleased { get => _unreleased; set { if (_unreleased == value) return; _unreleased = value; Changed(); } }
+
+    private string _releaseNote = "";
+    /// <summary>What happened after Release now ("Release started at 11:10…"), shown under the row.</summary>
+    public string ReleaseNote { get => _releaseNote; set { _releaseNote = value; Changed(); } }
+    public bool HasReleaseNote => _releaseNote.Length > 0;
+
+    public string UnreleasedText => _unreleased switch
+    {
+        null => "",
+        1 => $"1 change merged since {_latest?.Tag}, not released yet",
+        var n => $"{n} changes merged since {_latest?.Tag}, not released yet",
+    };
+
+    private bool _releasing;
+    public bool IsReleasing { get => _releasing; set { _releasing = value; Changed(); } }
+    public bool CanReleaseNow => !_releasing && _unreleased > 0;
     public CheckState Check { get => _check; set { _check = value; Changed(); } }
 
     private string? _checkError;

@@ -165,3 +165,45 @@ public class CustomAppsTests
         Assert.True(merged[1].Order > 103);
     }
 }
+
+public class ReleaseNowTests
+{
+    [Theory]
+    [InlineData(204, GitHubReleaseClient.ReleaseStart.Started)]
+    [InlineData(403, GitHubReleaseClient.ReleaseStart.NoPermission)]
+    [InlineData(404, GitHubReleaseClient.ReleaseStart.NoPermission)]
+    [InlineData(422, GitHubReleaseClient.ReleaseStart.NoWorkflow)]
+    [InlineData(500, GitHubReleaseClient.ReleaseStart.Failed)]
+    public void Starting_a_release_reads_githubs_answer(int status, GitHubReleaseClient.ReleaseStart expected)
+    {
+        Assert.Equal(expected, GitHubReleaseClient.ClassifyDispatch(status));
+    }
+
+    [Fact]
+    public void The_unreleased_count_comes_from_ahead_by()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"status":"ahead","ahead_by":270,"behind_by":0}""");
+        Assert.Equal(270, GitHubReleaseClient.ParseAheadBy(doc.RootElement));
+    }
+
+    [Fact]
+    public void A_compare_without_ahead_by_is_unknown()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"message":"Not Found"}""");
+        Assert.Null(GitHubReleaseClient.ParseAheadBy(doc.RootElement));
+    }
+
+    [Fact]
+    public void Third_party_apps_never_get_a_release_started()
+    {
+        var steam = new CatalogEntry { Id = "steam", Source = "thirdParty", Owner = "valve", Repo = "steam" };
+        Assert.Equal(GitHubReleaseClient.ReleaseStart.NeedsToken, GitHubReleaseClient.StartReleaseAsync(steam).GetAwaiter().GetResult());
+    }
+
+    [Fact]
+    public void The_release_page_is_the_nightly_workflow()
+    {
+        var arca = new CatalogEntry { Id = "arca", Owner = "stephenstirling", Repo = "arca" };
+        Assert.Equal("https://github.com/stephenstirling/arca/actions/workflows/nightly-release.yml", GitHubReleaseClient.ReleaseWorkflowPage(arca));
+    }
+}

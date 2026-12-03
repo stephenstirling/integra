@@ -13,6 +13,8 @@ public enum ActivityKind
     UpdatedItself,
     /// <summary>The program a tool changes undid the change (Discord dropping Vencord).</summary>
     NeedsRepair,
+    /// <summary>Release now started the app's release workflow on GitHub.</summary>
+    ReleaseStarted,
 }
 
 /// <summary>One thing that happened to an app. A failed attempt has <see cref="Error"/> set.</summary>
@@ -69,6 +71,7 @@ public sealed class ActivityEntry
                 ActivityKind.RolledBack => "Rolled back",
                 ActivityKind.UpdatedItself => "Updated outside Integra",
                 ActivityKind.NeedsRepair => "Removed by the program it changes; needs repair",
+                ActivityKind.ReleaseStarted => "Release started on GitHub",
                 _ => Kind.ToString(),
             };
         }
