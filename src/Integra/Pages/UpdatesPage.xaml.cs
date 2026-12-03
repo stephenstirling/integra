@@ -20,6 +20,11 @@ public sealed partial class UpdatesPage : Page
 
     private void ClearActivity_Click(object sender, RoutedEventArgs e) => Suite.ClearActivity();
 
+    private async void ReleaseNow_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppItem item) await Suite.ReleaseNowAsync(item);
+    }
+
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is AppItem item)

@@ -51,6 +51,85 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>True once the first detection and update check after start have run, so what needs attention is known.</summary>
     public bool StartupDone { get; private set; }
 
+    // ---------- merged but not released (Stephen Stirling's apps) ----------
+
+    /// <summary>Apps whose main branch has merged work that no release carries yet, for the Updates page.</summary>
+    public ObservableCollection<AppItem> UnreleasedApps { get; } = new();
+    public bool HasUnreleased => UnreleasedApps.Count > 0;
+
+    /// <summary>Apps released from Stephen Stirling's own GitHub repositories, which carry the nightly release workflow.</summary>
+    private static bool OwnsRepository(CatalogEntry entry) =>
+        !entry.IsThirdParty && entry.Owner.Equals("stephenstirling", StringComparison.OrdinalIgnoreCase) && entry.Repo.Length > 0;
+
+    private void RebuildUnreleased()
+    {
+        var now = Apps.Where(a => a.Unreleased > 0 || a.HasReleaseNote).ToList();
+        if (now.SequenceEqual(UnreleasedApps)) return;
+        UnreleasedApps.Clear();
+        foreach (var a in now) UnreleasedApps.Add(a);
+        Notify();
+    }
+
+    /// <summary>
+    /// Starts the app's release workflow now. When the saved token may not run workflows, opens the workflow's page instead
+    /// so the person can click Run workflow there. Integra looks for the new release again after the usual build time.
+    /// </summary>
+    public async Task ReleaseNowAsync(AppItem item)
+    {
+        if (!item.CanReleaseNow) return;
+        item.IsReleasing = true;
+        try
+        {
+            var result = await GitHubReleaseClient.StartReleaseAsync(item.Entry);
+            if (result == GitHubReleaseClient.ReleaseStart.Started)
+            {
+                item.ReleaseNote = $"Release started at {DateTime.Now:t}. Integra offers it once it's built, usually within 15 minutes.";
+                Record(item, ActivityKind.ReleaseStarted, item.Latest?.Version, null);
+                ScheduleRecheck(item, TimeSpan.FromMinutes(12));
+                ScheduleRecheck(item, TimeSpan.FromMinutes(25));
+                return;
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(GitHubReleaseClient.ReleaseWorkflowPage(item.Entry)) { UseShellExecute = true });
+            item.ReleaseNote = result switch
+            {
+                GitHubReleaseClient.ReleaseStart.NeedsToken =>
+                    "Opened the release page: click Run workflow there. To start it from Integra, save a GitHub token with \"Actions: Read and write\" in Settings.",
+                GitHubReleaseClient.ReleaseStart.NoPermission =>
+                    "Opened the release page: click Run workflow there. The saved token can't start it; give it \"Actions: Read and write\" on this repository (or the app doesn't have the nightly release workflow yet).",
+                GitHubReleaseClient.ReleaseStart.NoWorkflow =>
+                    "Opened the release page: this app's release workflow can't be started by hand.",
+                _ => "Couldn't reach GitHub, so the release page was opened instead: click Run workflow there.",
+            };
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            item.ReleaseNote = "Couldn't start the release or open its page: " + ex.Message;
+        }
+        finally
+        {
+            item.IsReleasing = false;
+            RebuildUnreleased();
+        }
+    }
+
+    private void ScheduleRecheck(AppItem item, TimeSpan after)
+    {
+        if (_ui is null) return;
+        var timer = _ui.CreateTimer();
+        timer.Interval = after;
+        timer.IsRepeating = false;
+        timer.Tick += async (_, _) =>
+        {
+            timer.Stop();
+            var before = item.Latest?.Version;
+            await CheckItemsAsync(new List<AppItem> { item }, updateLastChecked: false);
+            if (item.Latest?.Version != before) item.ReleaseNote = "";
+            RebuildUnreleased();
+            if (_settings.Current.AutoUpdate && item.UpdateAvailable) await UpdateAllAsync(automatic: true);
+        };
+        timer.Start();
+    }
+
     // ---------- apps added from winget ----------
 
     /// <summary>Adds a winget package as a third-party app, with its full name and publisher from winget. Returns the new row.</summary>
@@ -420,6 +499,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                     _checkErrors.Remove(item.Id);
+                    if (release is not null && OwnsRepository(item.Entry))
+                        item.Unreleased = await GitHubReleaseClient.GetUnreleasedCountAsync(item.Entry, release.Tag);
                 }
                 catch (Exception ex)
                 {
@@ -452,6 +533,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
 
             ExplainCheckProblems();
+            RebuildUnreleased();
         }
         finally
         {

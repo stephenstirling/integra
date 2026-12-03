@@ -66,6 +66,34 @@
                           SelectionMode="None" AutomationProperties.Name="Apps with updates" />
                 <TextBlock Text="Everything is up to date." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" />
+                <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasUnreleased, Mode=OneWay}">
+                    <TextBlock Text="Merged, not released yet" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Your apps' newest merged changes. Each releases by itself overnight; Release now does it straight away, and Integra offers the update once it's built."
+                               TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ListView ItemsSource="{x:Bind Suite.UnreleasedApps}" SelectionMode="None"
+                              AutomationProperties.Name="Merged changes not released yet">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AppItem">
+                                <Grid ColumnSpacing="12" Padding="4,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind UnreleasedText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{x:Bind ReleaseNote, Mode=OneWay}" Visibility="{x:Bind HasReleaseNote, Mode=OneWay}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Release now" Click="ReleaseNow_Click"
+                                            IsEnabled="{x:Bind CanReleaseNow, Mode=OneWay}" VerticalAlignment="Top" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasSuppressedUpdates, Mode=OneWay}">
                     <TextBlock Text="Deferred or skipped updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <ListView ItemsSource="{x:Bind Suite.SuppressedUpdates}" SelectionMode="None"
