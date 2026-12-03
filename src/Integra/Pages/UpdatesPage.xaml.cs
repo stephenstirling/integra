@@ -43,6 +43,12 @@ public sealed partial class UpdatesPage : Page
             Suite.SkipUpdate(item);
     }
 
+    private void Keep_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppItem item)
+            Suite.SetKept(item, keep: true);
+    }
+
     private async void Rollback_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: VersionHistoryItem history } || !history.CanRollback) return;

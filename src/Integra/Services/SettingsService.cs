@@ -20,6 +20,7 @@ public sealed class SettingsService
         _settings.SkippedUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.DeferredUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.DeferredUpdatesUntilUtc ??= new(StringComparer.OrdinalIgnoreCase);
+        _settings.KeptApps ??= new();
     }
 
     public AppSettings Current => _settings;

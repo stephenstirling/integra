@@ -251,6 +251,11 @@ public sealed class AppSettings
     public Dictionary<string, string> DeferredUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>When a deferred release should become visible again.</summary>
     public Dictionary<string, DateTimeOffset> DeferredUpdatesUntilUtc { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Ids of apps kept on the version they have: no automatic update, no Update all, no update notification, until the
+    /// person allows updates again. Updating one by hand still works, and it stays kept on the version it moved to.
+    /// </summary>
+    public List<string> KeptApps { get; set; } = new();
     public DateTimeOffset? LastCheckedUtc { get; set; }
 }
 

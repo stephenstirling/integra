@@ -21,6 +21,13 @@ public static class UpdateVisibility
                until > now;
     }
 
+    public static bool IsKept(string appId, IEnumerable<string> keptApps) =>
+        keptApps.Contains(appId, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>"Kept on v1.2.0; v1.3.0 is available".</summary>
+    public static string KeptLabel(string installedVersion, string latestVersion) =>
+        $"Kept on v{installedVersion.TrimStart('v', 'V')}; v{latestVersion.TrimStart('v', 'V')} is available";
+
     public static string SuppressionLabel(
         string appId,
         string version,

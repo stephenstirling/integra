@@ -34,6 +34,9 @@
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
                     <Button Content="Skip version" MinWidth="84"
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
+                    <Button Content="Keep this version" MinWidth="84"
+                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Keep_Click"
+                            ToolTipService.ToolTip="{x:Bind KeepTip, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -95,9 +98,9 @@
                     </ListView>
                 </StackPanel>
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasSuppressedUpdates, Mode=OneWay}">
-                    <TextBlock Text="Deferred or skipped updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Updates set aside" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <ListView ItemsSource="{x:Bind Suite.SuppressedUpdates}" SelectionMode="None"
-                              AutomationProperties.Name="Deferred or skipped updates">
+                              AutomationProperties.Name="Updates set aside">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AppItem">
                                 <Grid ColumnSpacing="12" Padding="4,6">
@@ -111,7 +114,7 @@
                                                    Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="Restore" Click="Restore_Click" />
+                                    <Button Grid.Column="1" Content="{x:Bind RestoreText, Mode=OneWay}" Click="Restore_Click" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>

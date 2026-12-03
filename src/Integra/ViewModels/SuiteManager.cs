@@ -573,10 +573,24 @@ public sealed class SuiteManager : INotifyPropertyChanged
         RebuildUpdatable();
     }
 
+    /// <summary>Keeps the app on the version it has, or lets Integra update it again.</summary>
+    public void SetKept(AppItem item, bool keep)
+    {
+        if (keep && !item.CanKeep) return;
+        _settings.Update(s =>
+        {
+            s.KeptApps.RemoveAll(id => id.Equals(item.Id, StringComparison.OrdinalIgnoreCase));
+            if (keep) s.KeptApps.Add(item.Id);
+        });
+        RebuildUpdatable();
+        if (!keep && _settings.Current.AutoUpdate && Updatable.Contains(item)) _ = UpdateAllAsync(automatic: true);
+    }
+
     public void RestoreUpdate(AppItem item)
     {
         _settings.Update(s =>
         {
+            s.KeptApps.RemoveAll(id => id.Equals(item.Id, StringComparison.OrdinalIgnoreCase));
             s.SkippedUpdateVersions.Remove(item.Id);
             s.DeferredUpdateVersions.Remove(item.Id);
             s.DeferredUpdatesUntilUtc.Remove(item.Id);
@@ -910,12 +924,15 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     private void RebuildUpdatable()
     {
+        foreach (var item in Apps) item.IsKept = UpdateVisibility.IsKept(item.Id, _settings.Current.KeptApps);
         var candidates = Apps.Where(a => a.UpdateAvailable).ToList();
         var visible = candidates.Where(a => !IsUpdateSuppressed(a)).ToList();
         var suppressed = candidates.Except(visible).ToList();
 
         foreach (var item in candidates)
-            item.SuppressionLabel = IsUpdateSuppressed(item)
+            item.SuppressionLabel = item.IsKept
+                ? UpdateVisibility.KeptLabel(item.Record!.Version, item.Latest!.Version)
+                : IsUpdateSuppressed(item)
                 ? UpdateVisibility.SuppressionLabel(item.Id, item.Latest!.Version,
                     _settings.Current.SkippedUpdateVersions,
                     _settings.Current.DeferredUpdateVersions,
@@ -964,12 +981,12 @@ public sealed class SuiteManager : INotifyPropertyChanged
     }
 
     private bool IsUpdateSuppressed(AppItem item) =>
-        item.Latest is not null && UpdateVisibility.IsSuppressed(
+        item.Latest is not null && (item.IsKept || UpdateVisibility.IsSuppressed(
             item.Id, item.Latest.Version,
             _settings.Current.SkippedUpdateVersions,
             _settings.Current.DeferredUpdateVersions,
             _settings.Current.DeferredUpdatesUntilUtc,
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow));
 
     private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 }

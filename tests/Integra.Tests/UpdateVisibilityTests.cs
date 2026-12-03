@@ -49,3 +49,26 @@ public sealed class DiagnosticReportTests
         Assert.DoesNotContain("ghp_example", report);
     }
 }
+
+public sealed class KeptAppTests
+{
+    [Fact]
+    public void A_kept_app_is_matched_by_id_ignoring_case()
+    {
+        Assert.True(UpdateVisibility.IsKept("Porta", new[] { "porta" }));
+        Assert.False(UpdateVisibility.IsKept("capta", new[] { "porta" }));
+    }
+
+    [Fact]
+    public void The_label_names_both_versions_once_prefixed()
+    {
+        Assert.Equal("Kept on v1.2.0; v1.3.0 is available", UpdateVisibility.KeptLabel("1.2.0", "v1.3.0"));
+    }
+
+    [Fact]
+    public void Old_settings_files_without_kept_apps_read_as_none()
+    {
+        var settings = System.Text.Json.JsonSerializer.Deserialize<Integra.Models.AppSettings>("""{"AutoUpdate":true}""")!;
+        Assert.Empty(settings.KeptApps);
+    }
+}
