@@ -1,3 +1,4 @@
+using Integra.Models;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
