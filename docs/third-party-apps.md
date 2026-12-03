@@ -62,6 +62,12 @@ A catalog entry can name a `wingetId`. When winget is available Integra asks it 
 against the community manifest. GitHub or VideoLAN is only the fallback. Entries with `"provider": "winget"` (Steam,
 `Valve.Steam`) have no other source. Closed-source apps are allowed as third-party apps; the licence line says so.
 `"selfUpdates": true` (Steam) means the app updates itself, so Integra never offers an update for it.
+
+Integra watches Windows' installed-programs list while it runs, and reads it again at every start. An app that updated
+itself (Discord, Chrome, Epic), or that someone updated by hand, shows the version Windows now lists, so Integra doesn't
+show a stale version or offer an update the app already took; a self-updating app's program file is followed to its new
+folder too. Steam is the exception: its client updates don't change what Windows lists, so the version Integra shows for
+Steam is its setup's, labelled "updates itself".
 Winget's output is read in English; if it can't be parsed Integra falls back instead of guessing.
 
 ## Install several, silent installs, Epic, Discord and Vencord
@@ -75,6 +81,14 @@ Epic Games Launcher (`EpicGames.EpicGamesLauncher`) and Discord (`Discord.Discor
 themselves. Vencord is a `tool` entry: Integra downloads `VencordInstallerCli.exe` from the Vencord/Installer release,
 keeps it in `%LOCALAPPDATA%\Integra\Tools\vencord`, runs `-install -branch auto`, and offers Repair
 (`-repair -branch auto`) and Uninstall (`-uninstall -branch auto`). It refuses to run when Discord isn't installed.
+Repair uses a newer Vencord installer when one has been released. Vencord's installer can report success without
+changing anything (when it can't download Vencord), so Integra checks the result on disk: `appliedFile` must exist in the
+newest `appliedIn` folder.
+
+Discord's own updates install into a new `app-*` folder without Vencord. Integra notices (the newest folder lacks
+`resources\_app.asar`) and shows Vencord as **Needs repair**; Repair closes and reopens Discord. Open starts Discord through
+its `launchPath` (`Update.exe --processStart Discord.exe`), as its Start menu shortcut does, rather than an `app-*` folder
+an update may have left behind.
 Modifying the Discord app is against Discord's Terms of Service, which the app's notice says before installing.
 
 ## Set as default

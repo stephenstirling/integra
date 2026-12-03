@@ -150,6 +150,10 @@
                              IsClosable="False" Title="Installed outside Integra"
                              Message="{x:Bind DetectedNote, Mode=OneWay}" Margin="0,0,0,14" />
 
+                    <InfoBar Severity="Warning" IsOpen="{x:Bind NeedsRepair, Mode=OneWay}"
+                             IsClosable="False" Title="Needs repair"
+                             Message="{x:Bind RepairNote}" Margin="0,0,0,14" />
+
                     <InfoBar Severity="Warning" IsOpen="{x:Bind IsThirdParty}" IsClosable="False"
                              Title="Third-party app" Message="{x:Bind ThirdPartyNotice}"
                              Margin="0,0,0,14" />
