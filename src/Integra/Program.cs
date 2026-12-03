@@ -36,7 +36,7 @@ public static class Program
         instance.Activated += (_, activation) => App.OnActivatedByAnotherStart(activation);
 
         XamlCheckProcessRequirements();
-        Application.Start(_ =>
+        Application.Start(_parameters =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
