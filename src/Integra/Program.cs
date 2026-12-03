@@ -21,6 +21,10 @@ public static class Program
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
+        // Run by the uninstaller; must not register as the running copy or reach the one it is closing.
+        if (args.Any(a => a.Equals("--uninstall-cleanup", StringComparison.OrdinalIgnoreCase)))
+            return Shell.UninstallCleanup.Run();
+
         var instance = AppInstance.FindOrRegisterForKey(InstanceKey);
         // "--quit" with nothing running has nothing to close; it must not start Integra.
         if (instance.IsCurrent && args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase))) return 0;
