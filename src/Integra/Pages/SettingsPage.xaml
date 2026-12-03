@@ -33,6 +33,16 @@
                     <ComboBoxItem Content="12 hours" />
                     <ComboBoxItem Content="24 hours" />
                 </ComboBox>
+                <ToggleSwitch x:Name="WindowSwitch" Header="Only install automatic updates at certain times" Margin="0,8,0,0"
+                              OnContent="On" OffContent="Off" Toggled="WindowSwitch_Toggled" />
+                <StackPanel x:Name="WindowHours" Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="WindowStartBox" Header="From" MinWidth="120" SelectionChanged="WindowHours_SelectionChanged" />
+                    <ComboBox x:Name="WindowEndBox" Header="Until" MinWidth="120" SelectionChanged="WindowHours_SelectionChanged" />
+                </StackPanel>
+                <ToggleSwitch x:Name="MeteredSwitch" Header="Wait for a connection that isn't metered"
+                              OnContent="On" OffContent="Off" Toggled="MeteredSwitch_Toggled" />
+                <TextBlock Text="Applies to automatic updates of your apps and of Integra. Checking for updates still happens at any time; updates you start yourself are never held back. A connection is metered when Windows says so: a phone hotspot, or a network you set as metered in Windows Settings > Network &amp; internet. Overnight hours such as 1 AM until 6 AM work too. Integra has to be running then (it keeps running in the notification area)."
+                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
             </StackPanel>
 
             <StackPanel Spacing="6">

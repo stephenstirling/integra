@@ -26,6 +26,17 @@ public sealed partial class SettingsPage : Page
         StartupSwitch.IsOn = s.StartWithWindows;
         MinimizedSwitch.IsOn = s.StartMinimized;
         TraySwitch.IsOn = s.KeepRunningInTray;
+        if (WindowStartBox.Items.Count == 0)
+            for (var h = 0; h < 24; h++)
+            {
+                WindowStartBox.Items.Add(UpdateWindow.HourText(h));
+                WindowEndBox.Items.Add(UpdateWindow.HourText(h));
+            }
+        WindowSwitch.IsOn = s.UpdateWindowStart is not null && s.UpdateWindowEnd is not null;
+        WindowStartBox.SelectedIndex = s.UpdateWindowStart ?? 1;
+        WindowEndBox.SelectedIndex = s.UpdateWindowEnd ?? 6;
+        WindowHours.Visibility = WindowSwitch.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        MeteredSwitch.IsOn = s.AvoidMeteredConnections;
         NotifySwitch.IsOn = s.ShowNotifications;
         try { StartupService.Apply(s.StartWithWindows, s.StartMinimized); StartupStatus.Text = ""; }
         catch (Exception ex) { StartupStatus.Text = ex.Message; }
@@ -95,6 +106,34 @@ public sealed partial class SettingsPage : Page
         var minimized = MinimizedSwitch.IsOn;
         App.Suite.Settings.Update(s => s.StartMinimized = minimized);
         ApplyStartupSettings();
+    }
+
+    private void WindowSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        WindowHours.Visibility = WindowSwitch.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        if (_loading) return;
+        SaveWindow();
+    }
+
+    private void WindowHours_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        SaveWindow();
+    }
+
+    private void SaveWindow()
+    {
+        var on = WindowSwitch.IsOn && WindowStartBox.SelectedIndex >= 0 && WindowEndBox.SelectedIndex >= 0;
+        int? start = on ? WindowStartBox.SelectedIndex : null;
+        int? end = on ? WindowEndBox.SelectedIndex : null;
+        App.Suite.Settings.Update(s => { s.UpdateWindowStart = start; s.UpdateWindowEnd = end; });
+    }
+
+    private void MeteredSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = MeteredSwitch.IsOn;
+        App.Suite.Settings.Update(s => s.AvoidMeteredConnections = on);
     }
 
     private void TraySwitch_Toggled(object sender, RoutedEventArgs e)

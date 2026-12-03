@@ -72,6 +72,75 @@ public static class Winget
         if (r.ExitCode != 0) throw new UserFacingException($"winget couldn't remove {appName} (code 0x{r.ExitCode:X8}). {LastLine(r.Output)}".Trim());
     }
 
+    public sealed record SearchHit(string Name, string Id, string Version);
+    public sealed record PackageInfo(string Name, string Publisher, string Homepage, string License);
+
+    /// <summary>Text Integra passes to `winget search`: letters, digits, spaces and a few marks, so it can't become an option.</summary>
+    public static bool IsValidQuery(string query) =>
+        query.Length is > 0 and <= 80 && !query.StartsWith('-') && Regex.IsMatch(query, @"^[\p{L}\p{N} ._+#&()'-]+$");
+
+    /// <summary>Up to 30 packages in winget's own source matching <paramref name="query"/>. Empty when winget can't be used.</summary>
+    public static async Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct)
+    {
+        query = query.Trim();
+        if (!IsValidQuery(query)) return Array.Empty<SearchHit>();
+        var r = await RunAsync($"search --query \"{query}\" --source winget --count 30 --accept-source-agreements --disable-interactivity", ct).ConfigureAwait(false);
+        return ParseSearch(r.Output);
+    }
+
+    /// <summary>
+    /// Rows of winget's search table. Columns are found from the header line (Name, Id, Version, …) and the dashed line under
+    /// it; winget pads columns to line up, and progress spinners before the header are dropped (text after the last \r).
+    /// Rows whose id isn't a valid winget id (a wide character shifted the columns) are left out.
+    /// </summary>
+    public static IReadOnlyList<SearchHit> ParseSearch(string output)
+    {
+        var lines = output.Replace("\r\n", "\n").Split('\n').Select(l => l[(l.LastIndexOf('\r') + 1)..]).ToList();
+        var dashes = lines.FindIndex(l => l.Length > 10 && l.Trim().All(c => c == '-'));
+        if (dashes < 1) return Array.Empty<SearchHit>();
+        var header = lines[dashes - 1];
+        var idAt = ColumnStart(header, "Id");
+        var versionAt = ColumnStart(header, "Version");
+        if (idAt <= 0 || versionAt <= idAt) return Array.Empty<SearchHit>();
+        var afterVersion = new[] { "Match", "Source" }.Select(h => ColumnStart(header, h)).Where(i => i > versionAt).DefaultIfEmpty(int.MaxValue).Min();
+
+        var hits = new List<SearchHit>();
+        foreach (var line in lines.Skip(dashes + 1))
+        {
+            // A cell that runs into the next column (wide characters, an overlong id) shifted the row; skip it rather than guess.
+            if (line.Length <= versionAt || line[idAt - 1] != ' ' || line[versionAt - 1] != ' ') continue;
+            var name = line[..idAt].Trim();
+            var id = line[idAt..versionAt].Trim();
+            var version = line[versionAt..Math.Min(line.Length, afterVersion)].Trim();
+            if (name.Length == 0 || !IsValidId(id)) continue;
+            hits.Add(new SearchHit(name, id, version));
+        }
+        return hits;
+    }
+
+    private static int ColumnStart(string header, string title) =>
+        Regex.Match(header, $@"(?<=^|\s){title}(?=\s|$)") is { Success: true } m ? m.Index : -1;
+
+    /// <summary>The package's full name, publisher, homepage and licence from `winget show`; null when winget doesn't know it.</summary>
+    public static async Task<PackageInfo?> ShowAsync(string id, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return null;
+        var r = await RunAsync($"show --id {id} --exact --source winget --accept-source-agreements --disable-interactivity", ct).ConfigureAwait(false);
+        return r.ExitCode == 0 ? ParseShow(r.Output, id) : null;
+    }
+
+    /// <summary>Reads "Found &lt;name&gt; [&lt;id&gt;]", "Publisher:", "Homepage:" and "License:" from `winget show`.</summary>
+    public static PackageInfo? ParseShow(string output, string id)
+    {
+        var found = Regex.Match(output, @"^\s*Found (?<name>.+?) \[" + Regex.Escape(id) + @"\]\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        if (!found.Success) return null;
+        string Field(string label) =>
+            Regex.Match(output, @"^\s*" + label + @":\s*(?<v>.+?)\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase) is { Success: true } m ? m.Groups["v"].Value : "";
+        var homepage = Field("Homepage");
+        if (!Uri.TryCreate(homepage, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) homepage = "";
+        return new PackageInfo(found.Groups["name"].Value.Trim(), Field("Publisher"), homepage, Field("License"));
+    }
+
     internal static bool Succeeded(int exitCode) => exitCode == 0 || exitCode == UpdateNotApplicable || exitCode == AlreadyInstalled;
 
     private static string LastLine(string output) =>

@@ -91,6 +91,15 @@ its `launchPath` (`Update.exe --processStart Discord.exe`), as its Start menu sh
 an update may have left behind.
 Modifying the Discord app is against Discord's Terms of Service, which the app's notice says before installing.
 
+## Apps you add from winget
+
+**Add from winget…** runs `winget search --query "<text>" --source winget` (the text may only hold letters, digits, spaces
+and `._+#&()'-`, so it can't become an option), reads the table by its header columns and skips rows that don't line up.
+Adding a package runs `winget show --id <id> --exact` for its full name, publisher, https homepage and licence, and saves it
+in settings.json under `customApps`. It becomes a third-party entry with id `winget-<lowercase winget id>`, provider winget,
+detection by its name, and a homepage that falls back to its folder in microsoft/winget-pkgs. A package the catalog later
+ships itself is shown once, from the catalog.
+
 ## Set as default
 
 Entries with `defaultFor` ("PDF files") get a **Set as default…** button once installed. Windows protects file and link

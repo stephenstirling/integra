@@ -68,6 +68,8 @@ public sealed class CatalogEntry
     /// </summary>
     public string LaunchPath { get; init; } = "";
     public string LaunchArgs { get; init; } = "";
+    /// <summary>Added by the person from winget (not shipped in the catalog), so it can be taken off the list again.</summary>
+    [JsonIgnore] public bool AddedByUser { get; init; }
 
     /// <summary>True for apps Integra can only find and open, not install: no package source exists, so Install opens the maker's download page.</summary>
     [JsonIgnore] public bool IsWebOnly => Provider.Equals("web", StringComparison.OrdinalIgnoreCase);
@@ -236,6 +238,13 @@ public sealed class AppSettings
     public bool ShowNotifications { get; set; } = true;
     /// <summary>What has already been notified (see NotificationPlanner), so a restart doesn't say it again.</summary>
     public List<string> NotifiedKeys { get; set; } = new();
+    /// <summary>Automatic updates only run from this hour (0–23, local time) up to <see cref="UpdateWindowEnd"/>; null means any time.</summary>
+    public int? UpdateWindowStart { get; set; }
+    public int? UpdateWindowEnd { get; set; }
+    /// <summary>Automatic updates wait while the connection is metered (a phone hotspot, a capped plan).</summary>
+    public bool AvoidMeteredConnections { get; set; } = true;
+    /// <summary>Apps the person added from winget; they appear with the third-party apps.</summary>
+    public List<CustomApp> CustomApps { get; set; } = new();
     /// <summary>App id to exact release version the person chose to skip.</summary>
     public Dictionary<string, string> SkippedUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>App id to exact release version the person deferred.</summary>
@@ -243,6 +252,16 @@ public sealed class AppSettings
     /// <summary>When a deferred release should become visible again.</summary>
     public Dictionary<string, DateTimeOffset> DeferredUpdatesUntilUtc { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public DateTimeOffset? LastCheckedUtc { get; set; }
+}
+
+/// <summary>An app the person added from winget's catalog.</summary>
+public sealed class CustomApp
+{
+    public string WingetId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Publisher { get; set; } = "";
+    public string Homepage { get; set; } = "";
+    public string License { get; set; } = "";
 }
 
 /// <summary>An error whose message is already written for the person using the app.</summary>

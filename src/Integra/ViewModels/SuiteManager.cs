@@ -51,6 +51,46 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>True once the first detection and update check after start have run, so what needs attention is known.</summary>
     public bool StartupDone { get; private set; }
 
+    // ---------- apps added from winget ----------
+
+    /// <summary>Adds a winget package as a third-party app, with its full name and publisher from winget. Returns the new row.</summary>
+    public async Task<AppItem> AddWingetAppAsync(Winget.SearchHit hit)
+    {
+        if (!Winget.IsValidId(hit.Id)) throw new UserFacingException("That isn't a winget package id Integra can use.");
+        if (_allItems.FirstOrDefault(a => a.Entry.WingetId.Equals(hit.Id, StringComparison.OrdinalIgnoreCase)) is { } existing)
+            return existing;
+
+        var info = await Winget.ShowAsync(hit.Id, CancellationToken.None);
+        var app = new CustomApp
+        {
+            WingetId = hit.Id,
+            Name = info?.Name is { Length: > 0 } full ? full : hit.Name.TrimEnd('…'),
+            Publisher = info?.Publisher ?? "",
+            Homepage = info?.Homepage ?? "",
+            License = info?.License ?? "",
+        };
+        _settings.Update(s => s.CustomApps.Add(app));
+        if (!_settings.Current.ShowThirdParty) _settings.Update(s => s.ShowThirdParty = true); // otherwise it would vanish at once
+
+        var order = _allItems.Count == 0 ? 1000 : Math.Max(1000, _allItems.Max(a => a.Entry.Order) + 1);
+        var item = new AppItem(CustomApps.ToEntry(app, order)) { Record = _store.Get(CustomApps.IdFor(app.WingetId)) };
+        _allItems.Add(item);
+        RefillApps();
+        await DetectInstalledAsync();
+        await CheckItemsAsync(new List<AppItem> { item }, updateLastChecked: false);
+        return item;
+    }
+
+    /// <summary>Takes an app the person added off Integra's list. It stays installed; Windows Settings can remove it.</summary>
+    public void RemoveAddedApp(AppItem item)
+    {
+        if (!item.Entry.AddedByUser || item.IsBusy) return;
+        _settings.Update(s => s.CustomApps.RemoveAll(a => a.WingetId.Equals(item.Entry.WingetId, StringComparison.OrdinalIgnoreCase)));
+        if (item.Record is { IsDetected: false }) _store.Remove(item.Id);
+        _allItems.Remove(item);
+        RefillApps();
+    }
+
     public AppItem? Find(string id) => _allItems.FirstOrDefault(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
     private bool _detecting;
     private bool _checking;
@@ -134,7 +174,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         Activity.Changed += (_, _) => { if (ui.HasThreadAccess) RebuildActivity(); else ui.TryEnqueue(RebuildActivity); };
         RebuildActivity();
 
-        foreach (var entry in LoadCatalog().OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
+        foreach (var entry in CustomApps.Merge(LoadCatalog(), _settings.Current.CustomApps).OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
             _allItems.Add(new AppItem(entry) { Record = _store.Get(entry.Id) });
         RefillApps();
         _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } };
@@ -628,9 +668,19 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private static bool CanUpdateUnattended(AppItem item) =>
         item.Record?.Kind != InstallKind.Installer || item.Entry.SilentArgs.Length > 0;
 
+    /// <summary>Why automatic updates must wait right now (outside the chosen hours, or a metered connection); null when they may run.</summary>
+    public string? AutomaticUpdatesWaitReason() => UpdateWindow.WhyWait(DateTime.Now,
+        _settings.Current.UpdateWindowStart, _settings.Current.UpdateWindowEnd,
+        _settings.Current.AvoidMeteredConnections && Integra.Shell.NetworkCost.IsMetered(), _settings.Current.AvoidMeteredConnections);
+
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
+        if (automatic && Updatable.Count > 0 && AutomaticUpdatesWaitReason() is { } wait)
+        {
+            if (_updateBatchMessage != wait) { _updateBatchMessage = wait; Notify(); }
+            return;
+        }
         var eligible = Updatable.ToList()
             .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();

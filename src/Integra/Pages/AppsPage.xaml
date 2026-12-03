@@ -178,6 +178,9 @@
                                 Click="Uninstall_Click" />
                         <Button Content="Repair installation" Visibility="{x:Bind CanRepairInstallation, Mode=OneWay}"
                                 Click="RepairInstallation_Click" />
+                        <Button Content="Remove from list" Visibility="{x:Bind Entry.AddedByUser}"
+                                IsEnabled="{x:Bind CanRemoveFromList, Mode=OneWay}" Click="RemoveFromList_Click"
+                                ToolTipService.ToolTip="Takes this app off Integra's list. It stays installed." />
                         <Button Content="Set as default…" Visibility="{x:Bind CanSetDefault, Mode=OneWay}"
                                 Click="SetDefault_Click" ToolTipService.ToolTip="{x:Bind SetDefaultTip}" />
                     </StackPanel>
@@ -202,9 +205,19 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="8" Padding="16,12,16,8">
-                <Button Content="Install several…" Click="InstallSeveral_Click"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.Name="Install several apps at once" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Install several…" Click="InstallSeveral_Click"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Install several apps at once" />
+                    <Button Grid.Column="1" Content="Add from winget…" Click="AddFromWinget_Click"
+                            HorizontalAlignment="Stretch"
+                            ToolTipService.ToolTip="Search Windows' package catalog (winget) and add any app to Integra's list"
+                            AutomationProperties.Name="Add an app from winget" />
+                </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
