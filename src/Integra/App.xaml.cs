@@ -127,6 +127,7 @@ public partial class App : Application
         var parts = new List<string>();
         if (updates > 0) parts.Add(updates == 1 ? "1 update" : $"{updates} updates");
         if (repairs > 0) parts.Add(repairs == 1 ? "1 app needs repair" : $"{repairs} apps need repair");
+        if (Suite.HasCheckMessage) parts.Add("can't check for updates");
         var tip = parts.Count == 0 ? AppInfo.Name : $"{AppInfo.Name}: {string.Join(", ", parts)}";
         if (tip != _tray.ToolTip) _tray.ToolTip = tip;
     }

@@ -16,9 +16,9 @@ public sealed partial class UpdatesPage : Page
 
     private async void CheckNow_Click(object sender, RoutedEventArgs e) => await Suite.CheckNowAsync();
 
-    private async void RetryFailedChecks_Click(object sender, RoutedEventArgs e) => await Suite.RetryFailedChecksAsync();
-
     private async void UpdateAll_Click(object sender, RoutedEventArgs e) => await Suite.UpdateAllAsync();
+
+    private void ClearActivity_Click(object sender, RoutedEventArgs e) => Suite.ClearActivity();
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {

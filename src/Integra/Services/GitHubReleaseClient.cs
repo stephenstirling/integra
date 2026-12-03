@@ -56,15 +56,15 @@ public static class GitHubReleaseClient
             using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null)
-                throw new UserFacingException("GitHub didn't accept the saved access token. Save a new one in Settings.");
+                throw new CheckFailedException(CheckProblemKind.TokenRejected, "GitHub didn't accept the saved access token. Save a new one in Settings.");
 
             if (response.StatusCode == HttpStatusCode.NotFound) return null; // no release yet, or a private repo
 
-            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
-                throw new UserFacingException("GitHub's request limit has been reached for now. Try again in a little while.");
+            if (CheckProblems.IsRateLimit((int)response.StatusCode, response.Headers))
+                throw CheckProblems.RateLimited(CheckProblems.ResetTime(response.Headers, DateTimeOffset.UtcNow));
 
             if (!response.IsSuccessStatusCode)
-                throw new UserFacingException($"GitHub answered with an error ({(int)response.StatusCode}) for {entry.Name}.");
+                throw new CheckFailedException(CheckProblemKind.ServerError, $"GitHub answered with an error ({(int)response.StatusCode}) for {entry.Name}.");
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
@@ -72,11 +72,11 @@ public static class GitHubReleaseClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new UserFacingException("GitHub didn't answer in time. Check the connection and try again.");
+            throw CheckProblems.Timeout();
         }
         catch (HttpRequestException ex)
         {
-            throw new UserFacingException("Couldn't reach GitHub. Check the internet connection.", ex);
+            throw CheckProblems.FromHttp(ex);
         }
     }
 

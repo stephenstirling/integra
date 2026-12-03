@@ -63,7 +63,10 @@ public sealed class Notifications : IDisposable
             .Select(a => new NotificationPlanner.PendingUpdate(a.Id, a.Name, a.Latest!.Version));
         var repairs = _suite.NeedingRepair
             .Select(a => new NotificationPlanner.PendingRepair(a.Id, a.Name, a.Entry.Tool?.RequiresProgram ?? ""));
-        var (show, remember) = NotificationPlanner.Plan(updates, repairs, settings.Current.NotifiedKeys);
+        var failing = _suite.HasCheckMessage
+            ? new NotificationPlanner.ChecksFailing(_suite.CheckProblemTitle, _suite.CheckMessage!, settings.Current.LastCheckedUtc, DateTimeOffset.UtcNow)
+            : null;
+        var (show, remember) = NotificationPlanner.Plan(updates, repairs, settings.Current.NotifiedKeys, failing);
 
         if (!remember.SequenceEqual(settings.Current.NotifiedKeys))
             settings.Update(s => s.NotifiedKeys = remember.ToList());

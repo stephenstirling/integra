@@ -10,8 +10,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <InfoBar x:Name="SelfUpdateInfoBar" Grid.Row="0" IsOpen="False" IsClosable="False"
-                 Severity="Informational" Title="Integra update available" />
+        <StackPanel Grid.Row="0">
+            <InfoBar x:Name="SelfUpdateInfoBar" IsOpen="False" IsClosable="False"
+                     Severity="Informational" Title="Integra update available" />
+            <InfoBar x:Name="CheckProblemBar" IsOpen="False" IsClosable="False" Severity="Warning" />
+        </StackPanel>
         <NavigationView Grid.Row="1"
             x:Name="Nav"
             PaneDisplayMode="Top"

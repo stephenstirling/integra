@@ -23,7 +23,8 @@ public static class NotificationPlanner
     /// longer pending is forgotten, so the program dropping the tool again is said again.
     /// </summary>
     public static (IReadOnlyList<NotificationRequest> Show, IReadOnlyList<string> Remember) Plan(
-        IEnumerable<PendingUpdate> updates, IEnumerable<PendingRepair> repairs, IEnumerable<string> shown)
+        IEnumerable<PendingUpdate> updates, IEnumerable<PendingRepair> repairs, IEnumerable<string> shown,
+        ChecksFailing? failing = null)
     {
         var shownList = shown.ToList();
         var before = new HashSet<string>(shownList, StringComparer.OrdinalIgnoreCase);
@@ -55,8 +56,21 @@ public static class NotificationPlanner
             show.Add(new NotificationRequest($"{r.Name} needs repair",
                 $"{r.Program} updated itself and removed {r.Name}. Repair puts it back; {r.Program} closes and reopens.", "repair", "Repair", r.Id));
         }
+        // Checks failing is said once a day has gone by without a successful one, and once per such stretch.
+        if (failing is { } f && (f.LastSuccess is null || f.Now - f.LastSuccess.Value >= ChecksFailingAfter))
+        {
+            var key = "checks-failing:" + (f.LastSuccess?.ToString("yyyyMMddHHmm") ?? "never");
+            remember.Add(key);
+            if (!before.Contains(key))
+                show.Add(new NotificationRequest(f.Title, f.Message, "open", "Open Integra"));
+        }
         return (show, remember);
     }
+
+    /// <summary>Update checks are failing: the window's explanation, and when a check last worked.</summary>
+    public sealed record ChecksFailing(string Title, string Message, DateTimeOffset? LastSuccess, DateTimeOffset Now);
+
+    public static readonly TimeSpan ChecksFailingAfter = TimeSpan.FromHours(24);
 
     /// <summary>What to say after automatic updates ran; null when nothing ran.</summary>
     public static NotificationRequest? AfterAutomaticUpdates(

@@ -151,6 +151,10 @@ public sealed class AppItem : INotifyPropertyChanged
     }
     public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
     public CheckState Check { get => _check; set { _check = value; Changed(); } }
+
+    private string? _checkError;
+    /// <summary>Why the last check of this app failed; null unless <see cref="Check"/> is Failed.</summary>
+    public string? CheckError { get => _checkError; set { if (_checkError == value) return; _checkError = value; Changed(); } }
     public string? ActionError { get => _actionError; set { _actionError = value; Changed(); } }
 
     public bool IsBusy => _busy;
@@ -226,7 +230,7 @@ public sealed class AppItem : INotifyPropertyChanged
             CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > Private repositories",
             CheckState.NoRelease => "No release published yet",
             CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > Private repositories",
-            CheckState.Failed => "Couldn't check",
+            CheckState.Failed => _checkError is { Length: > 0 } why ? "Couldn't check: " + why : "Couldn't check",
             _ => "Not checked yet",
         };
 

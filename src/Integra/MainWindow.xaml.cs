@@ -38,6 +38,13 @@ public sealed partial class MainWindow : Window
         // "Updates" shows how many apps have a newer release.
         App.Suite.Updatable.CollectionChanged += (_, _) => UpdateBadge();
 
+        // A failed check (no internet, DNS, GitHub's limit) is said on every page, not only on Updates.
+        App.Suite.PropertyChanged += (_, _) =>
+        {
+            if (DispatcherQueue.HasThreadAccess) ShowCheckProblem();
+            else DispatcherQueue.TryEnqueue(ShowCheckProblem);
+        };
+
         Nav.SelectedItem = AppsItem;
         ContentFrame.Navigate(typeof(AppsPage));
 
@@ -52,6 +59,38 @@ public sealed partial class MainWindow : Window
 
         // Load the catalog and check GitHub (if due) after the window is up.
         _ = StartAsync();
+    }
+
+    private string? _shownCheckProblem;
+
+    private void ShowCheckProblem()
+    {
+        var suite = App.Suite;
+        var text = suite.HasCheckMessage ? suite.CheckProblemTitle + "|" + suite.CheckMessage : null;
+        if (text == _shownCheckProblem) return;
+        _shownCheckProblem = text;
+        if (text is null)
+        {
+            CheckProblemBar.IsOpen = false;
+            return;
+        }
+        CheckProblemBar.Title = suite.CheckProblemTitle;
+        CheckProblemBar.Message = suite.CheckMessage;
+        var tokenProblem = suite.CheckMessage!.Contains("Settings > Private repositories", StringComparison.Ordinal);
+        var button = new Button { Content = tokenProblem ? "Open Settings" : "Try again" };
+        button.Click += async (_, _) =>
+        {
+            if (tokenProblem)
+            {
+                Nav.SelectedItem = Nav.SettingsItem;
+                return;
+            }
+            button.IsEnabled = false;
+            await Task.WhenAll(suite.RetryFailedChecksAsync(), suite.SelfCheckError is null ? Task.CompletedTask : CheckSelfUpdateAsync());
+            button.IsEnabled = true;
+        };
+        CheckProblemBar.ActionButton = button;
+        CheckProblemBar.IsOpen = true;
     }
 
     /// <summary>Started at sign-in or after a quiet update: the window is never shown; only the tray icon appears.</summary>
@@ -111,6 +150,7 @@ public sealed partial class MainWindow : Window
         {
             _availableSelfUpdate = await _selfUpdate.CheckAsync();
             _consecutiveCheckFailures = 0;
+            App.Suite.SelfCheckError = null;
             if (_availableSelfUpdate is null)
             {
                 if (!_selfUpdating) SelfUpdateInfoBar.IsOpen = false;
@@ -124,6 +164,12 @@ public sealed partial class MainWindow : Window
             }
 
             ShowManualOffer();
+        }
+        catch (CheckFailedException ex)
+        {
+            // Network, DNS and GitHub-limit problems go in the shared "can't check" banner, said at once, retried soon.
+            App.Suite.SelfCheckError = ex;
+            if (App.Suite.RetryChecksAt is { } retry) _nextSelfCheck = retry;
         }
         catch (Exception ex)
         {

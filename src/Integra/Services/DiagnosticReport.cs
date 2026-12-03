@@ -16,7 +16,8 @@ public static class DiagnosticReport
         string appVersion,
         DateTimeOffset generatedAt,
         DateTimeOffset? lastCheckedUtc,
-        IEnumerable<DiagnosticApp> apps)
+        IEnumerable<DiagnosticApp> apps,
+        IEnumerable<ActivityEntry>? activity = null)
     {
         var lines = new List<string>
         {
@@ -36,6 +37,16 @@ public static class DiagnosticReport
             lines.Add($"  Latest: {app.LatestVersion}");
             lines.Add($"  Install type: {app.InstallType}");
             lines.Add($"  Integrity: {app.Integrity}");
+        }
+
+        var recent = activity?.Take(20).ToList() ?? new List<ActivityEntry>();
+        if (recent.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("Recent activity:");
+            // Failure reasons are left out: some name files, and this report promises no local paths.
+            foreach (var e in recent)
+                lines.Add($"- {e.When.ToLocalTime():g} {e.Headline}: {(e.Failed ? $"{e.Attempt} failed" : e.Description)}");
         }
 
         lines.Add("");
