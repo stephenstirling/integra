@@ -42,8 +42,9 @@ don't need to, and nothing in Integra asks you to.
   Windows will say the certificate isn't trusted. That's expected. The public certificate (**Integra-signing.cer**) is on
   each release, only so you can compare it.
 
-**Uninstall.** Installed with the installer: remove Integra in Windows *Settings > Apps*. Used the zip: close Integra and
-delete the folder. Apps Integra installed for you, and their data, stay where they are (remove them from Integra first
+**Uninstall.** Installed with the installer: remove Integra in Windows *Settings > Apps*; it closes Integra
+and removes its start-at-sign-in entry for you. Used the zip: turn off *Start with Windows* in Settings, quit Integra from
+the tray icon and delete the folder. Apps Integra installed for you, and their data, stay where they are (remove them from Integra first
 if you want them gone). Settings are in `%LocalAppData%\Integra`.
 
 ## Privacy
