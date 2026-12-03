@@ -168,6 +168,8 @@
     "wingetId": "Discord.Discord",
     "homepage": "https://discord.com/download",
     "selfUpdates": true,
+    "launchPath": "%LOCALAPPDATA%\\Discord\\Update.exe",
+    "launchArgs": "--processStart Discord.exe",
     "detect": {
       "displayName": "Discord",
       "publisher": "Discord",
@@ -194,9 +196,11 @@
       "uninstallArgs": "-uninstall -branch auto",
       "requiresProgram": "Discord",
       "requiresApp": "discord",
-      "readyPath": "%LOCALAPPDATA%\\Discord\\app-*\\modules\\discord_desktop_core-*"
+      "readyPath": "%LOCALAPPDATA%\\Discord\\app-*\\modules\\discord_desktop_core-*",
+      "appliedIn": "%LOCALAPPDATA%\\Discord\\app-*",
+      "appliedFile": "resources\\_app.asar"
     },
-    "warning": "Warning: modifying the Discord app is against Discord's Terms of Service and could put your account at risk. Discord's own updates remove the change, so use Repair afterwards. The tool is unsigned, so Windows may warn about it."
+    "warning": "Warning: modifying the Discord app is against Discord's Terms of Service and could put your account at risk. Discord's own updates remove the change; Integra notices and offers Repair. The tool is unsigned, so Windows may warn about it."
   },
   {
     "id": "battlenet",

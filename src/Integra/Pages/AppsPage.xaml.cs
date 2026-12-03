@@ -250,7 +250,8 @@ public sealed partial class AppsPage : Page
     private async void Primary_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;
-        await Suite.InstallOrUpdateAsync(item);
+        if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
+        else await Suite.InstallOrUpdateAsync(item);
     }
 
     private async void RepairInstallation_Click(object sender, RoutedEventArgs e)

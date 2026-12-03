@@ -120,6 +120,14 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowInstalledAppIconAsync(); } }
 
+    private bool _needsRepair;
+    /// <summary>A tool's change was undone by the program it modifies (Discord updated and dropped Vencord). Set by the suite manager.</summary>
+    public bool NeedsRepair
+    {
+        get => _needsRepair;
+        set { if (_needsRepair == value) return; _needsRepair = value; Changed(); }
+    }
+
     /// <summary>
     /// Fallback for a third-party app with no logo file: shows the icon of its own program file, read from the installed copy.
     /// </summary>
@@ -184,13 +192,15 @@ public sealed class AppItem : INotifyPropertyChanged
         _busy ? AppStatus.Working :
         _actionError is not null ? AppStatus.Error :
         _record is null ? AppStatus.NotInstalled :
-        UpdateAvailable ? AppStatus.UpdateAvailable : AppStatus.Installed;
+        UpdateAvailable ? AppStatus.UpdateAvailable :
+        _needsRepair ? AppStatus.NeedsRepair : AppStatus.Installed;
 
     public string StatusText => Status switch
     {
         AppStatus.NotInstalled => "Not installed",
         AppStatus.Installed => "Installed",
         AppStatus.UpdateAvailable => "Update available",
+        AppStatus.NeedsRepair => "Needs repair",
         AppStatus.Working => "Working…",
         _ => "Error",
     };
@@ -198,13 +208,16 @@ public sealed class AppItem : INotifyPropertyChanged
     public Brush ChipBrush => Status switch
     {
         AppStatus.Installed => Green,
-        AppStatus.UpdateAvailable => Amber,
+        AppStatus.UpdateAvailable or AppStatus.NeedsRepair => Amber,
         AppStatus.Working => Blue,
         AppStatus.Error => Red,
         _ => Gray,
     };
 
-    public string InstalledVersionText => _record is null ? "—" : "v" + _record.Version;
+    public string InstalledVersionText => _record is null ? "—"
+        : Entry.SelfUpdates && _record.Kind != InstallKind.Tool
+            ? (_record.Version.Length > 0 ? $"v{_record.Version} (updates itself)" : "Updates itself")
+            : "v" + _record.Version;
 
     public string LatestVersionText => _latest is not null ? _latest.Tag :
         _check switch
@@ -235,16 +248,21 @@ public sealed class AppItem : INotifyPropertyChanged
     public bool HasError => _actionError is not null;
     public string ErrorText => _actionError ?? "";
 
-    public bool CanOpen => !_busy && _record is not null && InstallerService.CanOpen(_record);
+    public bool CanOpen => !_busy && _record is not null && InstallerService.CanOpen(Entry, _record);
     public bool CanUninstall => !_busy && _record is not null;
     public string UninstallText => IsDetected ? "Manage in Windows" : "Uninstall";
     /// <summary>A missing portable executable can be repaired by safely downloading and reinstalling its latest release.</summary>
     public bool CanRepairInstallation => !_busy &&
         _record is { Kind: InstallKind.Portable } && (_record.Path is null || !File.Exists(_record.Path));
 
-    /// <summary>Install or Update button in the detail panel.</summary>
-    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install") : "Up to date";
-    public bool CanPrimary => !_busy && (UpdateAvailable || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
+    /// <summary>Install, Update or (for a tool) Repair button in the detail panel.</summary>
+    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
+        : _record.Kind == InstallKind.Tool ? "Repair" : "Up to date";
+    public bool CanPrimary => !_busy && (UpdateAvailable || _record is { Kind: InstallKind.Tool } ||
+        (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
+
+    public string RepairNote => $"{Entry.Tool?.RequiresProgram} updated itself and removed {Name}. Repair puts it back; " +
+        $"{Entry.Tool?.RequiresProgram} closes and reopens while it does.";
 
     /// <summary>The single button on a list row: Install, Update, or Open.</summary>
     public string ListActionText => _record is null ? (Entry.IsWebOnly ? "Get" : "Install") : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";

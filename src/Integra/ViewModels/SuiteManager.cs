@@ -21,6 +21,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private readonly List<AppItem> _allItems = new();
     private DispatcherQueue? _ui;
     private DispatcherQueueTimer? _timer;
+    private UninstallWatcher? _uninstallWatcher;
+    private bool _detecting;
     private bool _checking;
     private string? _checkMessage;
     private bool _updatingAll;
@@ -91,6 +93,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
         await ValidateRecordsAsync();
         await DetectInstalledAsync();
 
+        // An app that updated itself rewrites its entry in Windows' installed-programs list; look again when that happens.
+        _uninstallWatcher = new UninstallWatcher();
+        _uninstallWatcher.Changed += (_, _) => _ui?.TryEnqueue(async () => await DetectInstalledAsync());
+
         // Latest versions live only in memory, so every launch checks; the interval governs re-checks while open.
         await CheckNowAsync();
 
@@ -100,6 +106,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         _timer.Tick += async (_, _) =>
         {
             if (_checking) return;
+            RefreshToolStates();
             if (IsCheckDue()) await CheckNowAsync();
             else if (_settings.Current.AutoUpdate && Updatable.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
         };
@@ -195,39 +202,55 @@ public sealed class SuiteManager : INotifyPropertyChanged
         RebuildUpdatable();
     }
 
-    /// <summary>Marks apps Windows already has (installed by their own setup or the Store) as installed, in memory only.</summary>
+    /// <summary>
+    /// Brings Integra's picture in line with what Windows has: apps installed outside Integra are marked installed (in memory
+    /// only), and apps that update themselves (Steam, Discord, Chrome) get the version and program file Windows now lists for
+    /// them, so Integra neither shows a stale version nor offers an update the app already took. Also notices a tool whose
+    /// change was undone (Vencord after a Discord update).
+    /// </summary>
     private async Task DetectInstalledAsync()
     {
+        if (_detecting) return;
+        _detecting = true;
         try
         {
-            // An app installed by its own setup has no path of its own, so Open needs the program file found again.
-            var lostPath = _allItems.Where(a => a.Record is { Kind: InstallKind.Installer, IsDetected: false } r && (r.Path is null || !File.Exists(r.Path))).ToList();
-            var missing = _allItems.Where(a => a.Record is null).ToList();
-            if (missing.Count + lostPath.Count == 0) return;
-            var found = await InstalledAppDetector.DetectAsync(missing.Concat(lostPath).Select(a => a.Entry), CancellationToken.None);
-            foreach (var item in missing)
-                if (found.TryGetValue(item.Id, out var record)) item.Record = record;
-            foreach (var item in lostPath)
+            // An app being installed, updated or removed right now gets its record from that work instead.
+            var idle = _allItems.Where(a => !a.IsBusy).ToList();
+            var missing = idle.Where(a => a.Record is null).ToList();
+            var detected = idle.Where(a => a.Record is { IsDetected: true }).ToList();
+            var owned = idle.Where(a => a.Record is { Kind: InstallKind.Installer, IsDetected: false }).ToList();
+            var ask = missing.Concat(detected).Concat(owned).ToList();
+            if (ask.Count > 0)
             {
-                if (!found.TryGetValue(item.Id, out var seen) || seen.Path is not { Length: > 0 } || item.Record is not { } own) continue;
-                if (seen.Kind == InstallKind.Msix)
+                var found = await InstalledAppDetector.DetectAsync(ask.Select(a => a.Entry), CancellationToken.None);
+                foreach (var item in missing.Concat(detected))
                 {
-                    own.Kind = InstallKind.Msix;
-                    own.PackageName = seen.PackageName;
-                    own.PackageFullName = seen.PackageFullName;
-                    own.LaunchTarget = seen.LaunchTarget;
+                    found.TryGetValue(item.Id, out var record);
+                    if (record?.Version != item.Record?.Version || record?.Path != item.Record?.Path) item.Record = record;
                 }
-                own.Path = seen.Path;
-                own.ExeName = seen.ExeName;
-                _store.Set(own);
-                item.Record = own;
+                foreach (var item in owned)
+                    if (found.TryGetValue(item.Id, out var seen) && item.Record is { } own && RecordRefresh.Apply(own, seen, item.Entry.SelfUpdates))
+                    {
+                        _store.Set(own);
+                        item.Record = own;
+                    }
             }
         }
         catch
         {
             // Detection is a convenience; if Windows can't be asked, the apps simply show as not installed.
         }
+        finally { _detecting = false; }
+        RefreshToolStates();
         RebuildUpdatable();
+    }
+
+    /// <summary>Marks each installed tool whose change has been undone (Discord updated and dropped Vencord).</summary>
+    private void RefreshToolStates()
+    {
+        foreach (var item in _allItems)
+            item.NeedsRepair = item.Record is { Kind: InstallKind.Tool } && item.Entry.Tool?.IsApplied() == false;
+        Notify();
     }
 
     // ---------- checking for updates ----------
@@ -407,12 +430,19 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public async Task RepairAsync(AppItem item)
     {
         if (item.IsBusy || item.Record is null) return;
+        // A newer tool release replaces the saved copy and applies itself, which is a repair with the current tool.
+        if (item.Latest is { } latest && VersionUtil.IsNewer(latest.Version, item.Record.Version))
+        {
+            await InstallOrUpdateAsync(item);
+            RefreshToolStates();
+            return;
+        }
         item.BeginWork("Repairing…");
         RebuildUpdatable();
         await _gate.WaitAsync();
         try { await InstallerService.RepairToolAsync(item.Entry, item.Record, CancellationToken.None); }
         catch (Exception ex) { item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message; }
-        finally { item.EndWork(); _gate.Release(); RebuildUpdatable(); }
+        finally { item.EndWork(); _gate.Release(); RefreshToolStates(); RebuildUpdatable(); }
     }
 
     public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool restartIfRunning = false)
@@ -464,7 +494,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
             if (wasRunning)
             {
-                try { InstallerService.Open(record, item.Entry.BackgroundLaunchArgs); }
+                try { InstallerService.Open(item.Entry, record, item.Entry.BackgroundLaunchArgs); }
                 catch { /* the update itself succeeded; the app starts again at the next sign-in */ }
             }
         }
@@ -601,7 +631,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         if (item.Record is null) return;
         try
         {
-            InstallerService.Open(item.Record);
+            InstallerService.Open(item.Entry, item.Record);
             item.ActionError = null;
         }
         catch (Exception ex)

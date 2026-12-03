@@ -1,3 +1,4 @@
+using Integra.Services;
 using System.Text.Json.Serialization;
 
 namespace Integra.Models;
@@ -61,6 +62,12 @@ public sealed class CatalogEntry
     public string Warning { get; init; } = "";
     /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>
     public bool SelfUpdates { get; init; }
+    /// <summary>
+    /// A program that starts the app properly (%VARIABLES% allowed), used by Open instead of the app's own exe. For Discord this is
+    /// Update.exe: the exe Integra found sits in a versioned folder that Discord's own updates leave behind.
+    /// </summary>
+    public string LaunchPath { get; init; } = "";
+    public string LaunchArgs { get; init; } = "";
 
     /// <summary>True for apps Integra can only find and open, not install: no package source exists, so Install opens the maker's download page.</summary>
     [JsonIgnore] public bool IsWebOnly => Provider.Equals("web", StringComparison.OrdinalIgnoreCase);
@@ -87,6 +94,17 @@ public sealed class ToolSpec
     public string ReadyPath { get; init; } = "";
     /// <summary>Name in Windows' installed-programs list of the program this tool modifies. Installing is refused while it is missing.</summary>
     public string RequiresProgram { get; init; } = "";
+    /// <summary>
+    /// Versioned folders of the modified program (* in folder names, %VARIABLES% allowed). With <see cref="AppliedFile"/>, tells
+    /// whether the tool's change is still in place: the program's own updates make a new folder without it.
+    /// </summary>
+    public string AppliedIn { get; init; } = "";
+    /// <summary>A file, relative to the newest <see cref="AppliedIn"/> folder, that exists only while the change is applied.</summary>
+    public string AppliedFile { get; init; } = "";
+
+    /// <summary>True when the change is applied, false when the program updated and lost it, null when that can't be told.</summary>
+    public bool? IsApplied() =>
+        AppliedIn.Length == 0 || AppliedFile.Length == 0 ? null : PathGlob.ExistsInNewest(AppliedIn, AppliedFile);
 }
 
 /// <summary>Catalog hints for finding an app that was installed by its own setup or the Store.</summary>
@@ -188,7 +206,7 @@ public sealed class ReleaseInfo
     public IReadOnlyList<ReleaseAsset> Assets { get; init; } = Array.Empty<ReleaseAsset>();
 }
 
-public enum AppStatus { NotInstalled, Installed, UpdateAvailable, Working, Error }
+public enum AppStatus { NotInstalled, Installed, UpdateAvailable, NeedsRepair, Working, Error }
 
 public enum CheckState { Unchecked, Ok, NoRelease, Failed }
 

@@ -509,6 +509,7 @@ public sealed class InstallerService
 
         stage($"Applying {entry.Name}…");
         await RunToolAsync(exe, tool.InstallArgs, entry.Name, ct).ConfigureAwait(false);
+        RequireApplied(entry);
 
         return new InstallRecord
         {
@@ -529,6 +530,18 @@ public sealed class InstallerService
         if (record.Path is not { Length: > 0 } exe || !File.Exists(exe) || string.IsNullOrEmpty(record.RepairArgs))
             throw new UserFacingException($"Integra can't repair {entry.Name}: its tool is missing. Install it again.");
         await RunToolAsync(exe, record.RepairArgs, entry.Name, ct).ConfigureAwait(false);
+        RequireApplied(entry);
+    }
+
+    /// <summary>
+    /// Vencord's installer reports success even when it couldn't download Vencord and changed nothing, so the result is
+    /// checked on disk rather than trusted.
+    /// </summary>
+    private static void RequireApplied(CatalogEntry entry)
+    {
+        if (entry.Tool?.IsApplied() == false)
+            throw new UserFacingException($"{entry.Name}'s tool finished but {entry.Tool.RequiresProgram} wasn't changed. " +
+                "Check the internet connection, close it and try again.");
     }
 
     private static async Task RunToolAsync(string exe, string args, string name, CancellationToken ct)
@@ -556,6 +569,9 @@ public sealed class InstallerService
 
     // ---------- open / uninstall ----------
 
+    public static bool CanOpen(CatalogEntry entry, InstallRecord record) =>
+        (entry.LaunchPath.Length > 0 && File.Exists(Environment.ExpandEnvironmentVariables(entry.LaunchPath))) || CanOpen(record);
+
     public static bool CanOpen(InstallRecord record) => record.Kind switch
     {
         InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
@@ -573,6 +589,23 @@ public sealed class InstallerService
 
     public static void OpenDefaultApps(CatalogEntry entry) =>
         Process.Start(new ProcessStartInfo(DefaultAppsUri(entry)) { UseShellExecute = true });
+
+    /// <summary>Starts the app through its catalog launcher when it has one (Discord's Update.exe), otherwise as <see cref="Open(InstallRecord, string?)"/>.</summary>
+    public static void Open(CatalogEntry entry, InstallRecord record, string? arguments = null)
+    {
+        var launcher = entry.LaunchPath.Length > 0 ? Environment.ExpandEnvironmentVariables(entry.LaunchPath) : "";
+        if (launcher.Length > 0 && File.Exists(launcher))
+        {
+            var args = string.Join(" ", new[] { entry.LaunchArgs, arguments ?? "" }.Where(a => a.Length > 0));
+            Process.Start(new ProcessStartInfo(launcher, args)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(launcher)!,
+            });
+            return;
+        }
+        Open(record, arguments);
+    }
 
     public static void Open(InstallRecord record, string? arguments = null)
     {
