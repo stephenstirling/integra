@@ -49,3 +49,17 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Filename: "{app}\Integra.exe"; Description: "Open Integra"; Flags: nowait postinstall skipifsilent
 ; A silent run is an automatic update: bring Integra back so it keeps running in the tray.
 Filename: "{app}\Integra.exe"; Parameters: "--minimized"; Flags: nowait; Check: WizardSilent
+
+[Code]
+// Integra keeps running in the notification area; ask it to close before its files are replaced.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\Integra.exe')) then
+  begin
+    Exec(ExpandConstant('{app}\Integra.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(1500);
+  end;
+end;

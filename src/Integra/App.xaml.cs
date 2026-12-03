@@ -1,6 +1,11 @@
 using System.Runtime.InteropServices;
+using Integra.Services;
+using Integra.Shell;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using Microsoft.Windows.AppNotifications;
+using Windows.ApplicationModel.Activation;
 
 namespace Integra;
 
@@ -11,22 +16,157 @@ public partial class App : Application
 
     public static MainWindow? MainWindow { get; private set; }
 
+    /// <summary>Set once Integra is really closing, so closing the window no longer just hides it.</summary>
+    public static bool IsExiting { get; private set; }
+
+    private static App? _current;
+    private TrayIcon? _tray;
+    private Notifications? _notifications;
+
     public App()
     {
+        _current = this;
         InitializeComponent();
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         var window = new MainWindow();
         MainWindow = window;
-        window.Activate();
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
 
-        // Supplied by the Windows logon shortcut and by the installer after a silent update; normal launches remain visible.
-        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
-            ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(window), 6); // SW_MINIMIZE
+        var icon = Path.Combine(AppPaths.AssetsDir, "integra.ico");
+        _tray = new TrayIcon(hwnd, icon, AppInfo.Name);
+        _tray.Clicked += (_, _) => ShowWindow();
+        _tray.MenuItems = TrayMenu;
+        Suite.AttentionChanged += (_, _) => UpdateTrayTip();
+
+        _notifications = new Notifications(Suite, window.DispatcherQueue);
+        _notifications.Invoked += Act;
+
+        var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        var startArgs = Environment.GetCommandLineArgs();
+        if (activation.Kind == ExtendedActivationKind.AppNotification &&
+            activation.Data is AppNotificationActivatedEventArgs clicked &&
+            Notifications.Parse(clicked.Arguments) is { } choice)
+        {
+            ShowWindow();
+            Act(choice.Action, choice.AppId);
+        }
+        else if (startArgs.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Windows sign-in and the installer after a quiet update: stay out of the way.
+            if (Suite.Settings.Current.KeepRunningInTray) window.StartHidden();
+            else
+            {
+                window.Activate();
+                ShowWindowNative(hwnd, 6); // SW_MINIMIZE
+            }
+        }
+        else
+        {
+            window.Activate();
+        }
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr windowHandle, int command);
+    /// <summary>Another start of Integra.exe was handed to this copy. Arrives on a background thread.</summary>
+    public static void OnActivatedByAnotherStart(AppActivationArguments activation)
+    {
+        var window = MainWindow;
+        if (window is null || _current is null) return;
+        window.DispatcherQueue.TryEnqueue(() =>
+        {
+            switch (activation.Kind)
+            {
+                case ExtendedActivationKind.AppNotification when activation.Data is AppNotificationActivatedEventArgs clicked:
+                    _current.ShowWindow();
+                    if (Notifications.Parse(clicked.Arguments) is { } choice) _current.Act(choice.Action, choice.AppId);
+                    break;
+                case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
+                                                          HasSwitch(launch.Arguments, "--quit"):
+                    _current.ExitIntegra();
+                    break;
+                case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
+                                                          HasSwitch(launch.Arguments, "--minimized"):
+                    break; // a sign-in start while already running changes nothing
+                default:
+                    _current.ShowWindow();
+                    break;
+            }
+        });
+    }
+
+    private static bool HasSwitch(string? arguments, string name) =>
+        (arguments ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Any(a => a.Trim('"').Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public void ShowWindow() => MainWindow?.ShowAndFocus();
+
+    private IReadOnlyList<TrayMenuItem> TrayMenu()
+    {
+        var updates = Suite.Updatable.Count;
+        var repairs = Suite.NeedingRepair;
+        var items = new List<TrayMenuItem> { new("Open Integra", ShowWindow) };
+        items.Add(new TrayMenuItem("", null));
+        items.Add(new TrayMenuItem(Suite.IsChecking ? "Checking for updates…" : "Check for updates now",
+            () => _ = Suite.CheckNowAsync(), Enabled: !Suite.IsChecking));
+        items.Add(new TrayMenuItem(updates switch { 0 => "No updates waiting", 1 => "Install 1 update", _ => $"Install {updates} updates" },
+            () => _ = Suite.UpdateAllAsync(), Enabled: updates > 0));
+        foreach (var item in repairs)
+            items.Add(new TrayMenuItem($"Repair {item.Name}", () => _ = Suite.RepairAsync(item)));
+        items.Add(new TrayMenuItem("", null));
+        items.Add(new TrayMenuItem("Exit Integra", ExitIntegra));
+        return items;
+    }
+
+    private void UpdateTrayTip()
+    {
+        if (_tray is null) return;
+        var updates = Suite.Updatable.Count;
+        var repairs = Suite.NeedingRepair.Count;
+        var parts = new List<string>();
+        if (updates > 0) parts.Add(updates == 1 ? "1 update" : $"{updates} updates");
+        if (repairs > 0) parts.Add(repairs == 1 ? "1 app needs repair" : $"{repairs} apps need repair");
+        var tip = parts.Count == 0 ? AppInfo.Name : $"{AppInfo.Name}: {string.Join(", ", parts)}";
+        if (tip != _tray.ToolTip) _tray.ToolTip = tip;
+    }
+
+    /// <summary>Carries out what a notification's button (or a click on it) asked for.</summary>
+    private void Act(string action, string appId)
+    {
+        var item = appId.Length > 0 ? Suite.Find(appId) : null;
+        switch (action)
+        {
+            case "update" when item is not null:
+                ShowWindow();
+                _ = Suite.InstallOrUpdateAsync(item);
+                break;
+            case "updateall":
+                ShowWindow();
+                _ = Suite.UpdateAllAsync();
+                break;
+            case "repair" when item is not null:
+                _ = Suite.RepairAsync(item);
+                break;
+            default:
+                ShowWindow();
+                break;
+        }
+    }
+
+    /// <summary>Removes the tray icon and closes Integra for real. Also used before a self-update installs.</summary>
+    public void ExitIntegra()
+    {
+        IsExiting = true;
+        _notifications?.Dispose();
+        _tray?.Dispose();
+        _tray = null;
+        MainWindow?.Close();
+        Exit();
+    }
+
+    public static void Quit() => _current?.ExitIntegra();
+
+    [DllImport("user32.dll", EntryPoint = "ShowWindow")]
+    private static extern bool ShowWindowNative(IntPtr windowHandle, int command);
 }

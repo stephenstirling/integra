@@ -22,6 +22,27 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private DispatcherQueue? _ui;
     private DispatcherQueueTimer? _timer;
     private UninstallWatcher? _uninstallWatcher;
+
+    /// <summary>Raised when the set of updates or repairs waiting on the person may have changed. UI thread.</summary>
+    public event EventHandler? AttentionChanged;
+    /// <summary>Raised after automatic updates ran, with what was updated and what failed. UI thread.</summary>
+    public event EventHandler<AutoUpdateReport>? AutoUpdatesFinished;
+
+    /// <summary>
+    /// Updates Integra won't install by itself, so the person has to: all of them while automatic updates are off; otherwise
+    /// apps with their own setup wizard, apps Integra only detected, and apps whose automatic update failed.
+    /// </summary>
+    public IReadOnlyList<AppItem> UpdatesNeedingYou =>
+        Updatable.Where(item => !_settings.Current.AutoUpdate || !CanUpdateUnattended(item) || item.IsDetected ||
+                                _autoFailed.Contains(AutoKey(item))).ToList();
+
+    /// <summary>Tools whose change the program they modify has undone (Vencord after a Discord update).</summary>
+    public IReadOnlyList<AppItem> NeedingRepair => Apps.Where(a => a.NeedsRepair).ToList();
+
+    /// <summary>True once the first detection and update check after start have run, so what needs attention is known.</summary>
+    public bool StartupDone { get; private set; }
+
+    public AppItem? Find(string id) => _allItems.FirstOrDefault(a => a.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
     private bool _detecting;
     private bool _checking;
     private string? _checkMessage;
@@ -99,6 +120,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
         // Latest versions live only in memory, so every launch checks; the interval governs re-checks while open.
         await CheckNowAsync();
+        StartupDone = true;
+        AttentionChanged?.Invoke(this, EventArgs.Empty);
 
         // Re-check while the window stays open (cheap: just compares timestamps).
         _timer = ui.CreateTimer();
@@ -251,6 +274,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         foreach (var item in _allItems)
             item.NeedsRepair = item.Record is { Kind: InstallKind.Tool } && item.Entry.Tool?.IsApplied() == false;
         Notify();
+        AttentionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ---------- checking for updates ----------
@@ -529,6 +553,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
         if (candidates.Count == 0) { if (waiting.Count > 0) Notify(); return; }
 
         _updatingAll = true;
+        var updated = new List<(string Name, string Version)>();
+        var failed = new List<(string Name, string Error)>();
         _batchCurrent = 0;
         _batchTotal = candidates.Count;
         _batchCompleted = 0;
@@ -545,10 +571,15 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _currentBatchName = item.Name;
                 Notify();
                 await InstallOrUpdateAsync(item, silent: automatic, restartIfRunning: automatic && CanRestartForUpdate(item));
-                if (item.ActionError is null) _batchSucceeded++;
+                if (item.ActionError is null)
+                {
+                    _batchSucceeded++;
+                    updated.Add((item.Name, item.Record?.Version ?? ""));
+                }
                 else
                 {
                     _batchFailed++;
+                    failed.Add((item.Name, item.ActionError));
                     // An app that merely refused to close (a recording in progress) is worth trying again on the next pass.
                     if (automatic && item.ActionError?.Contains("still running", StringComparison.OrdinalIgnoreCase) != true)
                         _autoFailed.Add(AutoKey(item));
@@ -564,6 +595,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             if (automatic && waiting.Count > 0)
                 _updateBatchMessage += " " + string.Join(", ", waiting.Select(a => a.Name)) + " will update once closed.";
             Notify();
+            if (automatic) AutoUpdatesFinished?.Invoke(this, new AutoUpdateReport(updated, failed));
         }
     }
 
@@ -675,6 +707,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
         RebuildHistory();
         Notify();
+        AttentionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RebuildHistory()
@@ -713,3 +746,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 }
+
+/// <summary>What one round of automatic updates did.</summary>
+public sealed record AutoUpdateReport(
+    IReadOnlyList<(string Name, string Version)> Updated, IReadOnlyList<(string Name, string Error)> Failed);

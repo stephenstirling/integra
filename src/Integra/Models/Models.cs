@@ -228,8 +228,14 @@ public sealed class AppSettings
     public bool ShowThirdParty { get; set; } = true;
     /// <summary>Register Integra in the current user's Windows startup list.</summary>
     public bool StartWithWindows { get; set; } = false;
-    /// <summary>Start minimized when launched by Windows startup.</summary>
+    /// <summary>Start minimized when launched by Windows startup: in the notification area when <see cref="KeepRunningInTray"/> is on.</summary>
     public bool StartMinimized { get; set; } = false;
+    /// <summary>Closing the window leaves Integra running in the notification area, so automatic updates and checks go on.</summary>
+    public bool KeepRunningInTray { get; set; } = true;
+    /// <summary>Show Windows notifications for updates, finished automatic updates and apps that need repair.</summary>
+    public bool ShowNotifications { get; set; } = true;
+    /// <summary>What has already been notified (see NotificationPlanner), so a restart doesn't say it again.</summary>
+    public List<string> NotifiedKeys { get; set; } = new();
     /// <summary>App id to exact release version the person chose to skip.</summary>
     public Dictionary<string, string> SkippedUpdateVersions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>App id to exact release version the person deferred.</summary>
