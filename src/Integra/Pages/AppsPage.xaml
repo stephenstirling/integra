@@ -150,6 +150,10 @@
                              IsClosable="False" Title="Installed outside Integra"
                              Message="{x:Bind DetectedNote, Mode=OneWay}" Margin="0,0,0,14" />
 
+                    <InfoBar Severity="Informational" IsOpen="{x:Bind HasKeptNote, Mode=OneWay}"
+                             IsClosable="False" Title="Kept on this version"
+                             Message="{x:Bind KeptNote, Mode=OneWay}" Margin="0,0,0,14" />
+
                     <InfoBar Severity="Warning" IsOpen="{x:Bind NeedsRepair, Mode=OneWay}"
                              IsClosable="False" Title="Needs repair"
                              Message="{x:Bind RepairNote}" Margin="0,0,0,14" />
@@ -176,6 +180,8 @@
                                 IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Primary_Click" />
                         <Button Content="{x:Bind UninstallText, Mode=OneWay}" IsEnabled="{x:Bind CanUninstall, Mode=OneWay}"
                                 Click="Uninstall_Click" />
+                        <Button Content="{x:Bind KeepText, Mode=OneWay}" Visibility="{x:Bind CanKeep, Mode=OneWay}"
+                                Click="Keep_Click" ToolTipService.ToolTip="{x:Bind KeepTip, Mode=OneWay}" />
                         <Button Content="Repair installation" Visibility="{x:Bind CanRepairInstallation, Mode=OneWay}"
                                 Click="RepairInstallation_Click" />
                         <Button Content="Remove from list" Visibility="{x:Bind Entry.AddedByUser}"

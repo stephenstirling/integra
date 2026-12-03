@@ -94,6 +94,7 @@ public sealed class AppItem : INotifyPropertyChanged
         : _latest.Body.Trim();
     public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(_latest?.Body);
     private string _suppressionLabel = "";
+    private bool _isKept;
     public string SuppressionLabel
     {
         get => _suppressionLabel;
@@ -104,6 +105,31 @@ public sealed class AppItem : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SuppressionLabel)));
         }
     }
+
+    /// <summary>The person chose to keep this app on its current version (see AppSettings.KeptApps).</summary>
+    public bool IsKept
+    {
+        get => _isKept;
+        set
+        {
+            if (_isKept == value) return;
+            _isKept = value;
+            Changed();
+        }
+    }
+
+    /// <summary>Only apps Integra updates can be kept; an app that updates itself would ignore it.</summary>
+    public bool CanKeep => _record is not null && !Entry.SelfUpdates;
+    public string KeepText => _isKept ? "Allow updates" : "Keep this version";
+    public string KeepTip => _isKept
+        ? $"Integra updates {Name} again, automatically if automatic updates are on."
+        : $"Integra leaves {Name} on the version it has: no automatic updates and no update reminders. You can still update it here by hand.";
+    public bool HasKeptNote => _isKept && _record is not null;
+    public string KeptNote => _record is null ? "" : UpdateAvailable
+        ? $"{Name} stays on v{_record.Version.TrimStart('v', 'V')}. v{_latest!.Version.TrimStart('v', 'V')} is available; Integra won't install it until you allow updates or click Update."
+        : $"{Name} stays on v{_record.Version.TrimStart('v', 'V')}. Integra won't install newer versions until you allow updates.";
+    /// <summary>The button beside a row in the Updates page's set-aside list.</summary>
+    public string RestoreText => _isKept ? "Allow updates" : "Restore";
 
     /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
     public bool IsSelected => _isSelected;
@@ -216,13 +242,13 @@ public sealed class AppItem : INotifyPropertyChanged
         _busy ? AppStatus.Working :
         _actionError is not null ? AppStatus.Error :
         _record is null ? AppStatus.NotInstalled :
-        UpdateAvailable ? AppStatus.UpdateAvailable :
+        UpdateAvailable && !_isKept ? AppStatus.UpdateAvailable :
         _needsRepair ? AppStatus.NeedsRepair : AppStatus.Installed;
 
     public string StatusText => Status switch
     {
         AppStatus.NotInstalled => "Not installed",
-        AppStatus.Installed => "Installed",
+        AppStatus.Installed => _isKept ? "Kept on this version" : "Installed",
         AppStatus.UpdateAvailable => "Update available",
         AppStatus.NeedsRepair => "Needs repair",
         AppStatus.Working => "Working…",

@@ -254,6 +254,11 @@ public sealed partial class AppsPage : Page
         else await Suite.InstallOrUpdateAsync(item);
     }
 
+    private void Keep_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item) Suite.SetKept(item, !item.IsKept);
+    }
+
     private async void RepairInstallation_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is { } item)
