@@ -53,11 +53,6 @@
 
         <StackPanel Grid.Row="1" Spacing="8">
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Suite.IsChecking, Mode=OneWay}" />
-            <InfoBar Severity="Warning" IsOpen="{x:Bind Suite.HasCheckMessage, Mode=OneWay}" IsClosable="False"
-                     Title="Couldn't check everything" Message="{x:Bind Suite.CheckMessage, Mode=OneWay}" />
-            <Button Content="Retry failed checks" HorizontalAlignment="Left"
-                    IsEnabled="{x:Bind Suite.CanRetryFailedChecks, Mode=OneWay}"
-                    Visibility="{x:Bind Suite.HasCheckMessage, Mode=OneWay}" Click="RetryFailedChecks_Click" />
             <StackPanel Spacing="4" Visibility="{x:Bind Suite.HasUpdateBatchMessage, Mode=OneWay}">
                 <TextBlock Text="{x:Bind Suite.UpdateBatchText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Suite.UpdateBatchPercent, Mode=OneWay}"
@@ -89,6 +84,35 @@
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="Restore" Click="Restore_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+                <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasActivity, Mode=OneWay}">
+                    <Grid>
+                        <TextBlock Text="Recent activity" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <Button Content="Clear" HorizontalAlignment="Right" Click="ClearActivity_Click" />
+                    </Grid>
+                    <TextBlock Text="What Integra installed, updated, repaired or removed, including automatic updates and why any failed, and apps that updated themselves."
+                               TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ListView ItemsSource="{x:Bind Suite.ActivityItems}" SelectionMode="None" MaxHeight="420"
+                              AutomationProperties.Name="Recent activity">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ActivityItem">
+                                <Grid ColumnSpacing="12" Padding="4,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind WhenText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{x:Bind Headline}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{x:Bind DescriptionBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    </StackPanel>
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>

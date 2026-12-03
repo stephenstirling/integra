@@ -23,6 +23,15 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private DispatcherQueueTimer? _timer;
     private UninstallWatcher? _uninstallWatcher;
 
+    /// <summary>What Integra did to each app, and what the apps did themselves; shown on the Updates page.</summary>
+    public ActivityLog Activity { get; } = new();
+
+    private void Record(AppItem item, ActivityKind kind, string? from, string? to, bool automatic = false, string? error = null) =>
+        Activity.Add(new ActivityEntry
+        {
+            AppId = item.Id, AppName = item.Name, Kind = kind, From = from, To = to, Automatic = automatic, Error = error,
+        });
+
     /// <summary>Raised when the set of updates or repairs waiting on the person may have changed. UI thread.</summary>
     public event EventHandler? AttentionChanged;
     /// <summary>Raised after automatic updates ran, with what was updated and what failed. UI thread.</summary>
@@ -66,6 +75,22 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>Updates temporarily deferred or skipped for their current release.</summary>
     public ObservableCollection<AppItem> SuppressedUpdates { get; } = new();
     public ObservableCollection<VersionHistoryItem> HistoryItems { get; } = new();
+
+    /// <summary>The newest activity entries, for the Updates page.</summary>
+    public ObservableCollection<ActivityItem> ActivityItems { get; } = new();
+    public bool HasActivity => ActivityItems.Count > 0;
+    public const int ActivityShown = 50;
+
+    private void RebuildActivity()
+    {
+        var recent = Activity.Recent(ActivityShown);
+        if (recent.SequenceEqual(ActivityItems.Select(a => a.Entry))) return;
+        ActivityItems.Clear();
+        foreach (var entry in recent) ActivityItems.Add(new ActivityItem(entry));
+        Notify();
+    }
+
+    public void ClearActivity() => Activity.Clear();
     public bool HasSuppressedUpdates => SuppressedUpdates.Count > 0;
     public bool HasHistory => HistoryItems.Count > 0;
 
@@ -81,6 +106,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
     public string UpdateAllText => _updatingAll ? "Updating…" : Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
     public string? CheckMessage => _checkMessage;
+    public string CheckProblemTitle => _checkTitle ?? "";
     public bool HasCheckMessage => _checkMessage is not null;
     public bool CanRetryFailedChecks => !_checking && Apps.Any(a => a.Check == CheckState.Failed);
     public string FailedCheckNames => string.Join(", ", Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name));
@@ -105,6 +131,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public async Task InitializeAsync(DispatcherQueue ui)
     {
         _ui = ui;
+        Activity.Changed += (_, _) => { if (ui.HasThreadAccess) RebuildActivity(); else ui.TryEnqueue(RebuildActivity); };
+        RebuildActivity();
 
         foreach (var entry in LoadCatalog().OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
             _allItems.Add(new AppItem(entry) { Record = _store.Get(entry.Id) });
@@ -131,6 +159,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             if (_checking) return;
             RefreshToolStates();
             if (IsCheckDue()) await CheckNowAsync();
+            else if (_retryChecksAt is { } retry && DateTimeOffset.UtcNow >= retry && CanRetryFailedChecks) await RetryFailedChecksAsync();
             else if (_settings.Current.AutoUpdate && Updatable.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
         };
         _timer.Start();
@@ -249,14 +278,25 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 foreach (var item in missing.Concat(detected))
                 {
                     found.TryGetValue(item.Id, out var record);
-                    if (record?.Version != item.Record?.Version || record?.Path != item.Record?.Path) item.Record = record;
+                    if (record?.Version != item.Record?.Version || record?.Path != item.Record?.Path)
+                    {
+                        if (item.Record is { Version.Length: > 0 } was && record is { Version.Length: > 0 } now && was.Version != now.Version)
+                            Record(item, ActivityKind.UpdatedItself, was.Version, now.Version);
+                        item.Record = record;
+                    }
                 }
                 foreach (var item in owned)
+                {
+                    var before = item.Record?.Version;
                     if (found.TryGetValue(item.Id, out var seen) && item.Record is { } own && RecordRefresh.Apply(own, seen, item.Entry.SelfUpdates))
                     {
                         _store.Set(own);
                         item.Record = own;
+                        // Right after Integra installs, Windows may just spell the same version differently; that isn't news.
+                        if (before is { Length: > 0 } && own.Version != before && DateTimeOffset.UtcNow - own.InstalledAt > TimeSpan.FromMinutes(10))
+                            Record(item, ActivityKind.UpdatedItself, before, own.Version);
                     }
+                }
             }
         }
         catch
@@ -272,12 +312,51 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private void RefreshToolStates()
     {
         foreach (var item in _allItems)
-            item.NeedsRepair = item.Record is { Kind: InstallKind.Tool } && item.Entry.Tool?.IsApplied() == false;
+        {
+            var needs = item.Record is { Kind: InstallKind.Tool } && item.Entry.Tool?.IsApplied() == false;
+            // Logged once each time it happens, not again at every start while it lasts.
+            if (needs && !item.NeedsRepair &&
+                Activity.Recent(ActivityLog.MaxEntries).FirstOrDefault(e => e.AppId == item.Id) is not { Kind: ActivityKind.NeedsRepair })
+                Record(item, ActivityKind.NeedsRepair, null, null, automatic: true);
+            item.NeedsRepair = needs;
+        }
         Notify();
         AttentionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ---------- checking for updates ----------
+
+    private string? _checkTitle;
+    private readonly Dictionary<string, Exception> _checkErrors = new(StringComparer.OrdinalIgnoreCase);
+    private Exception? _selfCheckError;
+    private bool _selfChecked;
+    private DateTimeOffset? _retryChecksAt;
+
+    /// <summary>Why Integra's check for its own newer version failed, set by the window; null when it worked.</summary>
+    public Exception? SelfCheckError
+    {
+        get => _selfCheckError;
+        set { _selfCheckError = value; _selfChecked = true; ExplainCheckProblems(); }
+    }
+
+    /// <summary>When failed checks are tried again (the rate-limit reset, or 15 minutes after a network failure); null when nothing failed.</summary>
+    public DateTimeOffset? RetryChecksAt => _retryChecksAt;
+
+    /// <summary>One explanation of every failed check, for the banner, the Updates page and the tray tip.</summary>
+    private void ExplainCheckProblems()
+    {
+        var failures = Apps.Where(a => a.Check == CheckState.Failed && _checkErrors.ContainsKey(a.Id))
+            .Select(a => (a.Name, _checkErrors[a.Id])).ToList();
+        if (_selfCheckError is not null) failures.Add(("Integra itself", _selfCheckError));
+        var summary = CheckProblems.Summarize(failures, Apps.Count(a => a.Check != CheckState.Unchecked) + (_selfChecked ? 1 : 0), GitHubAccess.HasToken, DateTimeOffset.UtcNow);
+        _checkTitle = summary?.Title;
+        _checkMessage = summary?.Message;
+        _retryChecksAt = failures.Count == 0 ? null : CheckProblems.RetryAt(failures.Select(f => f.Item2), DateTimeOffset.UtcNow);
+        foreach (var item in Apps)
+            item.CheckError = _checkErrors.TryGetValue(item.Id, out var e) && item.Check == CheckState.Failed ? e.Message : null;
+        Notify();
+        AttentionChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public Task CheckNowAsync() => CheckItemsAsync(Apps.ToList(), updateLastChecked: true);
 
@@ -289,7 +368,6 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         if (_checking || items.Count == 0) return;
         IsChecking = true;
-        _checkMessage = null;
         Notify();
 
         try
@@ -301,11 +379,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
                     var release = await ReleaseSource.GetLatestAsync(item.Entry);
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
+                    _checkErrors.Remove(item.Id);
                 }
-                catch
+                catch (Exception ex)
                 {
                     // Keep any previously retrieved release so one transient failure cannot erase good information.
                     item.Check = CheckState.Failed;
+                    _checkErrors[item.Id] = ex;
                 }
             }).ToList();
             await Task.WhenAll(tasks);
@@ -331,9 +411,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             if (items.Any(a => a.Check != CheckState.Failed))
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
 
-            var failed = Apps.Where(a => a.Check == CheckState.Failed).Select(a => a.Name).ToList();
-            _checkMessage = failed.Count == 0 ? null
-                : "Couldn't check updates for: " + string.Join(", ", failed) + ". Retry the failed checks.";
+            ExplainCheckProblems();
         }
         finally
         {
@@ -409,7 +487,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 integrity);
         });
         return DiagnosticReport.Build(AppInfo.Version, DateTimeOffset.Now,
-            _settings.Current.LastCheckedUtc, diagnostics);
+            _settings.Current.LastCheckedUtc, diagnostics, Activity.Recent(20));
     }
 
     // ---------- install / update / uninstall / open ----------
@@ -464,12 +542,20 @@ public sealed class SuiteManager : INotifyPropertyChanged
         item.BeginWork("Repairing…");
         RebuildUpdatable();
         await _gate.WaitAsync();
-        try { await InstallerService.RepairToolAsync(item.Entry, item.Record, CancellationToken.None); }
-        catch (Exception ex) { item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message; }
+        try
+        {
+            await InstallerService.RepairToolAsync(item.Entry, item.Record, CancellationToken.None);
+            Record(item, ActivityKind.Repaired, null, item.Record.Version);
+        }
+        catch (Exception ex)
+        {
+            item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+            Record(item, ActivityKind.Repaired, null, item.Record.Version, error: item.ActionError);
+        }
         finally { item.EndWork(); _gate.Release(); RefreshToolStates(); RebuildUpdatable(); }
     }
 
-    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool restartIfRunning = false)
+    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool restartIfRunning = false, bool automatic = false)
     {
         if (item.Entry.IsWebOnly && item.Record is null)
         {
@@ -482,6 +568,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
         item.BeginWork("Waiting…");
         RebuildUpdatable();
 
+        var kind = item.Record is null ? ActivityKind.Installed : ActivityKind.Updated;
+        var fromVersion = item.Record?.Version;
         await _gate.WaitAsync();
         try
         {
@@ -515,6 +603,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
             _store.Set(record);
             item.Record = record;
+            Record(item, kind, fromVersion, record.Version, automatic);
 
             if (wasRunning)
             {
@@ -525,6 +614,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         catch (Exception ex)
         {
             item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+            Record(item, kind, fromVersion, item.Latest?.Version, automatic, item.ActionError);
         }
         finally
         {
@@ -570,7 +660,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _batchCurrent++;
                 _currentBatchName = item.Name;
                 Notify();
-                await InstallOrUpdateAsync(item, silent: automatic, restartIfRunning: automatic && CanRestartForUpdate(item));
+                await InstallOrUpdateAsync(item, silent: automatic, restartIfRunning: automatic && CanRestartForUpdate(item), automatic: automatic);
                 if (item.ActionError is null)
                 {
                     _batchSucceeded++;
@@ -620,10 +710,12 @@ public sealed class SuiteManager : INotifyPropertyChanged
             _store.Set(restored);
             item.Record = restored;
             item.ActionError = null;
+            Record(item, ActivityKind.RolledBack, current.Version, restored.Version);
         }
         catch (Exception ex)
         {
             item.ActionError = ex is UserFacingException ? ex.Message : "Rollback failed: " + ex.Message;
+            Record(item, ActivityKind.RolledBack, current.Version, historyItem.Version.Version, error: item.ActionError);
         }
         finally
         {
@@ -642,13 +734,16 @@ public sealed class SuiteManager : INotifyPropertyChanged
         await _gate.WaitAsync();
         try
         {
+            var version = item.Record.Version;
             await _installer.UninstallAsync(item.Entry, item.Record, StageFor(item), CancellationToken.None);
             _store.Remove(item.Id);
             item.Record = null;
+            Record(item, ActivityKind.Uninstalled, version, null);
         }
         catch (Exception ex)
         {
             item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+            Record(item, ActivityKind.Uninstalled, item.Record?.Version, null, error: item.ActionError);
         }
         finally
         {

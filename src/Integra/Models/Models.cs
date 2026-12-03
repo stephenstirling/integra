@@ -246,7 +246,7 @@ public sealed class AppSettings
 }
 
 /// <summary>An error whose message is already written for the person using the app.</summary>
-public sealed class UserFacingException : Exception
+public class UserFacingException : Exception
 {
     public UserFacingException(string message) : base(message) { }
     public UserFacingException(string message, Exception inner) : base(message, inner) { }
