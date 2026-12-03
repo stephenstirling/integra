@@ -89,11 +89,11 @@ public class DetectionTests
     [Fact]
     public void The_exe_name_in_the_rule_is_used_when_the_entry_has_no_icon()
     {
-        var entry = Suite("Ocula", new DetectRule { ExeName = "Ocula.exe", Publisher = "Stephen Stirling" });
+        var entry = Suite("Capta", new DetectRule { ExeName = "Capta.exe", Publisher = "Stephen Stirling" });
         var rule = InstalledAppDetector.RuleFor(entry);
-        var record = InstalledAppDetector.FromProgram(entry, rule, Prog("Ocula", "Stephen Stirling", "1.0.0", dir: "C:\\Ocula"));
+        var record = InstalledAppDetector.FromProgram(entry, rule, Prog("Capta", "Stephen Stirling", "1.0.0", dir: "C:\\Capta"));
 
-        Assert.Equal(Path.Combine("C:\\Ocula", "Ocula.exe"), record.Path);
+        Assert.Equal(Path.Combine("C:\\Capta", "Capta.exe"), record.Path);
     }
 
     [Fact]

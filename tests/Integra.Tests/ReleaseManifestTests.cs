@@ -91,7 +91,7 @@ public class ReleaseManifestTests
     [Fact]
     public void Wrong_app_repo_arch_or_version_is_refused()
     {
-        Assert.Contains("'ocula'", Reason(() => ReleaseManifest.Validate(WithId("ocula"), Porta, Release, Win11)));
+        Assert.Contains("'capta'", Reason(() => ReleaseManifest.Validate(WithId("capta"), Porta, Release, Win11)));
         Assert.Contains("someone/else", Reason(() => ReleaseManifest.Validate(Good(m => Copy(m, repo: "someone/else")), Porta, Release, Win11)));
         Assert.Contains("arm64", Reason(() => ReleaseManifest.Validate(Good(m => Copy(m, arch: "arm64")), Porta, Release, Win11)));
         Assert.Contains("0.3.0", Reason(() => ReleaseManifest.Validate(Good(m => Copy(m, version: "0.3.0")), Porta, Release, Win11)));

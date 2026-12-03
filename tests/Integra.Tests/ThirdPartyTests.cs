@@ -92,7 +92,7 @@ public class ThirdPartyTests
     [Fact]
     public void Catalog_entries_are_suite_apps_unless_marked_third_party()
     {
-        Assert.False(new CatalogEntry { Id = "ocula" }.IsThirdParty);
+        Assert.False(new CatalogEntry { Id = "capta" }.IsThirdParty);
         Assert.True(new CatalogEntry { Id = "artcraft", Source = "thirdParty" }.IsThirdParty);
         Assert.True(new CatalogEntry { Id = "artcraft", Source = "THIRDPARTY" }.IsThirdParty);
     }

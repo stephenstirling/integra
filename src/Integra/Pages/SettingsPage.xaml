@@ -57,7 +57,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Text="Private repositories" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"
-                           Text="To install and update an app whose GitHub repository is private (such as Ocula), paste a GitHub fine-grained access token. Create it at github.com/settings/personal-access-tokens with access to only that repository and the single permission Contents: Read-only. The token is stored encrypted for your Windows account and is sent only to api.github.com, only for Stephen Stirling's apps, never for third-party apps." />
+                           Text="To install and update an app whose GitHub repository is private, paste a GitHub fine-grained access token. Create it at github.com/settings/personal-access-tokens with access to only that repository and the single permission Contents: Read-only. The token is stored encrypted for your Windows account and is sent only to api.github.com, only for Stephen Stirling's apps, never for third-party apps." />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PasswordBox x:Name="TokenBox" Width="360" PlaceholderText="GitHub access token" AutomationProperties.Name="GitHub access token" />
                     <Button Content="Save" Click="SaveToken_Click" />

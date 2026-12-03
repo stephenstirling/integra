@@ -144,7 +144,6 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>Used only if Assets/catalog.json is missing or unreadable.</summary>
     private static List<CatalogEntry> BuiltInCatalog() => new()
     {
-        Make("ocula", "Ocula", "Fast, private photo browser", 1),
         Make("capta", "Capta", "HDR screen capture", 2),
         Make("porta", "Porta", "System search and launcher", 3),
         Make("scripta", "Scripta", "Documents and PDF", 4),
