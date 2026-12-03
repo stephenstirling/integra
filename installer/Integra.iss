@@ -50,6 +50,12 @@ Filename: "{app}\Integra.exe"; Description: "Open Integra"; Flags: nowait postin
 ; A silent run is an automatic update: bring Integra back so it keeps running in the tray.
 Filename: "{app}\Integra.exe"; Parameters: "--minimized"; Flags: nowait; Check: WizardSilent
 
+[UninstallRun]
+; Integra keeps running in the notification area: close it, then remove its sign-in start entry and notification
+; registration (Integra.exe --uninstall-cleanup), so nothing is left pointing at the deleted program.
+Filename: "{app}\Integra.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitIntegra"
+Filename: "{app}\Integra.exe"; Parameters: "--uninstall-cleanup"; Flags: runhidden waituntilterminated; RunOnceId: "CleanUpIntegra"
+
 [Code]
 // Integra keeps running in the notification area; ask it to close before its files are replaced.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -62,4 +68,15 @@ begin
     Exec(ExpandConstant('{app}\Integra.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Sleep(1500);
   end;
+end;
+
+// Backstop for --uninstall-cleanup: Windows would otherwise try to start the deleted Integra.exe at every sign-in.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Command: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+    if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Integra', Command) then
+      if Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Command)) > 0 then
+        RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Integra');
 end;
