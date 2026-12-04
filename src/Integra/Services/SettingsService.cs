@@ -17,6 +17,14 @@ public sealed class SettingsService
             _settings.AutoUpdateDefaultApplied = true;
             JsonFile.Save(AppPaths.SettingsFile, _settings);
         }
+        if (!_settings.StartupDefaultApplied)
+        {
+            _settings.StartWithWindows = true;
+            _settings.StartMinimized = true;
+            _settings.StartupDefaultApplied = true;
+            StartupDefaultJustApplied = true;
+            JsonFile.Save(AppPaths.SettingsFile, _settings);
+        }
         _settings.SkippedUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.DeferredUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.DeferredUpdatesUntilUtc ??= new(StringComparer.OrdinalIgnoreCase);
@@ -24,6 +32,9 @@ public sealed class SettingsService
     }
 
     public AppSettings Current => _settings;
+
+    /// <summary>True on the run that switched start-with-Windows on by default; the app then registers the startup entry.</summary>
+    public bool StartupDefaultJustApplied { get; }
 
     public event EventHandler? Changed;
 
