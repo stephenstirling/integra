@@ -228,10 +228,15 @@ public sealed class AppSettings
     public int CheckIntervalHours { get; set; } = 24;
     /// <summary>False hides the third-party section and skips checking those repositories.</summary>
     public bool ShowThirdParty { get; set; } = true;
-    /// <summary>Register Integra in the current user's Windows startup list.</summary>
-    public bool StartWithWindows { get; set; } = false;
+    /// <summary>
+    /// Register Integra in the current user's Windows startup list. On by default: automatic updates only happen while
+    /// Integra runs.
+    /// </summary>
+    public bool StartWithWindows { get; set; } = true;
     /// <summary>Start minimized when launched by Windows startup: in the notification area when <see cref="KeepRunningInTray"/> is on.</summary>
-    public bool StartMinimized { get; set; } = false;
+    public bool StartMinimized { get; set; } = true;
+    /// <summary>Set once the start-with-Windows default has been applied to a settings file saved before it existed.</summary>
+    public bool StartupDefaultApplied { get; set; }
     /// <summary>Closing the window leaves Integra running in the notification area, so automatic updates and checks go on.</summary>
     public bool KeepRunningInTray { get; set; } = true;
     /// <summary>Show Windows notifications for updates, finished automatic updates and apps that need repair.</summary>
@@ -241,6 +246,8 @@ public sealed class AppSettings
     /// <summary>Automatic updates only run from this hour (0–23, local time) up to <see cref="UpdateWindowEnd"/>; null means any time.</summary>
     public int? UpdateWindowStart { get; set; }
     public int? UpdateWindowEnd { get; set; }
+    /// <summary>Local time automatic updates first had to wait for the chosen hours; null while none are waiting (UpdateWindow).</summary>
+    public DateTime? UpdatesWaitingSince { get; set; }
     /// <summary>Automatic updates wait while the connection is metered (a phone hotspot, a capped plan).</summary>
     public bool AvoidMeteredConnections { get; set; } = true;
     /// <summary>Apps the person added from winget; they appear with the third-party apps.</summary>

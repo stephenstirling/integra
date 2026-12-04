@@ -41,6 +41,13 @@ public partial class App : Application
         _tray.MenuItems = TrayMenu;
         Suite.AttentionChanged += (_, _) => UpdateTrayTip();
 
+        if (Suite.Settings.StartupDefaultJustApplied)
+        {
+            // A missing exe (a build folder) or a locked registry leaves the setting on for the Settings page to retry.
+            try { StartupService.Apply(true, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+        }
+
         _notifications = new Notifications(Suite, window.DispatcherQueue);
         _notifications.Invoked += Act;
 

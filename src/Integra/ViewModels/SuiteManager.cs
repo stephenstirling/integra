@@ -767,16 +767,21 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>Why automatic updates must wait right now (outside the chosen hours, or a metered connection); null when they may run.</summary>
     public string? AutomaticUpdatesWaitReason() => UpdateWindow.WhyWait(DateTime.Now,
         _settings.Current.UpdateWindowStart, _settings.Current.UpdateWindowEnd,
-        _settings.Current.AvoidMeteredConnections && Integra.Shell.NetworkCost.IsMetered(), _settings.Current.AvoidMeteredConnections);
+        _settings.Current.AvoidMeteredConnections && Integra.Shell.NetworkCost.IsMetered(), _settings.Current.AvoidMeteredConnections,
+        _settings.Current.UpdatesWaitingSince);
 
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
         if (automatic && Updatable.Count > 0 && AutomaticUpdatesWaitReason() is { } wait)
         {
+            if (_settings.Current.UpdatesWaitingSince is null)
+                _settings.Update(s => s.UpdatesWaitingSince = DateTime.Now);
             if (_updateBatchMessage != wait) { _updateBatchMessage = wait; Notify(); }
             return;
         }
+        if (_settings.Current.UpdatesWaitingSince is not null)
+            _settings.Update(s => s.UpdatesWaitingSince = null);
         var eligible = Updatable.ToList()
             .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();

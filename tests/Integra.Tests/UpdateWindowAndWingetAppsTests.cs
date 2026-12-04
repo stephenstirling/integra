@@ -36,6 +36,21 @@ public class UpdateWindowTests
     }
 
     [Fact]
+    public void Updates_that_missed_the_hours_for_a_day_go_ahead()
+    {
+        // A PC that is off every night would otherwise never update.
+        Assert.NotNull(UpdateWindow.WhyWait(At(14), 1, 6, false, true, waitingSince: At(14).AddHours(-23)));
+        Assert.Null(UpdateWindow.WhyWait(At(14), 1, 6, false, true, waitingSince: At(14).AddHours(-24)));
+        Assert.NotNull(UpdateWindow.WhyWait(At(14), 1, 6, false, true, waitingSince: null));
+    }
+
+    [Fact]
+    public void Catching_up_never_overrides_a_metered_connection()
+    {
+        Assert.Contains("metered", UpdateWindow.WhyWait(At(14), 1, 6, true, true, waitingSince: At(14).AddDays(-3)));
+    }
+
+    [Fact]
     public void A_metered_connection_waits_only_when_asked()
     {
         Assert.Contains("metered", UpdateWindow.WhyWait(At(3), 1, 6, metered: true, avoidMetered: true));
