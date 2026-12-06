@@ -60,6 +60,9 @@ public sealed class InstallStore
                        .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Raised after a record is added, replaced or removed.</summary>
+    public event EventHandler? Changed;
+
     public InstallRecord? Get(string id) => _records.TryGetValue(id, out var r) ? r : null;
 
     public void Set(InstallRecord record)
@@ -73,5 +76,9 @@ public sealed class InstallStore
         if (_records.Remove(id)) Save();
     }
 
-    private void Save() => JsonFile.Save(AppPaths.InstalledFile, _records.Values.ToList());
+    private void Save()
+    {
+        JsonFile.Save(AppPaths.InstalledFile, _records.Values.ToList());
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

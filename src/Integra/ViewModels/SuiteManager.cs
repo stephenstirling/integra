@@ -247,6 +247,22 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     // ---------- start-up ----------
 
+    /// <summary>
+    /// Keeps Start menu shortcuts in step with what is installed (StartMenuShortcuts), off the UI thread. A developer
+    /// build (run from bin\) adds no Integra shortcut of its own.
+    /// </summary>
+    private void SyncStartMenu()
+    {
+        var apps = _allItems.Select(item => (item.Name, _store.Get(item.Id))).ToList();
+        var exe = Environment.ProcessPath;
+        _ = Task.Run(() =>
+        {
+            StartMenuShortcuts.Sync(apps);
+            if (exe is not null && !exe.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                StartMenuShortcuts.EnsureIntegra(exe);
+        });
+    }
+
     public async Task InitializeAsync(DispatcherQueue ui)
     {
         _ui = ui;
@@ -260,6 +276,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
         await ValidateRecordsAsync();
         await DetectInstalledAsync();
+
+        _store.Changed += (_, _) => SyncStartMenu();
+        SyncStartMenu();
 
         // An app that updated itself rewrites its entry in Windows' installed-programs list; look again when that happens.
         _uninstallWatcher = new UninstallWatcher();
