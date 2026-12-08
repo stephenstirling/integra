@@ -14,7 +14,6 @@ public sealed class ReadinessSignal : IDisposable
     public const string StartingResponse = "STARTING";
     private readonly string _pipeName;
     private readonly CancellationTokenSource _cancellation = new();
-    private Task? _serverTask;
     private int _started;
     private int _isReady;
 
@@ -31,7 +30,7 @@ public sealed class ReadinessSignal : IDisposable
     {
         if (Interlocked.Exchange(ref _started, 1) != 0) return;
         StartupDiagnostics.Write($"Starting readiness endpoint. Pipe={_pipeName}.");
-        _serverTask = Task.Run(() => ListenAsync(_cancellation.Token));
+        _ = Task.Run(() => ListenAsync(_cancellation.Token));
     }
 
     /// <summary>Marks Integra ready after its main window and activation shell are initialized.</summary>
@@ -61,7 +60,9 @@ public sealed class ReadinessSignal : IDisposable
                     AutoFlush = true
                 };
 
-                var request = await reader.ReadLineAsync(cancellationToken);
+                using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                requestTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+                var request = await reader.ReadLineAsync(requestTimeout.Token);
                 var response = request == PingRequest
                     ? Volatile.Read(ref _isReady) == 1
                         ? $"READY\t{Environment.ProcessId}\t{AppInfo.Version}"
@@ -73,6 +74,10 @@ public sealed class ReadinessSignal : IDisposable
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 break;
+            }
+            catch (OperationCanceledException)
+            {
+                // A client connected but did not finish its request. Release the single-instance pipe for the next client.
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
