@@ -80,6 +80,10 @@ public partial class App : Application
         {
             window.Activate();
         }
+
+        // The main window, tray icon, notifications, and activation handlers are now initialized.
+        Program.MarkReady();
+        StartupDiagnostics.Write("Main window launch handling completed; readiness announced.");
     }
 
     /// <summary>Another start of Integra.exe was handed to this copy. Arrives on a background thread.</summary>
