@@ -21,13 +21,13 @@ public static class StartupDiagnostics
         }
     }
 
-    public static void Initialize()
+    public static void Initialize(string? logDirectory = null)
     {
         lock (Gate)
         {
             _logPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Integra", "Logs", "startup.log");
+                logDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Integra", "Logs"),
+                "startup.log");
         }
         Write($"Process starting. PID={Environment.ProcessId}; Version={AppInfo.Version}; BaseDirectory={AppContext.BaseDirectory}");
         RegisterGlobalHandlers();
