@@ -1,3 +1,4 @@
+using Xunit;
 using Integra.Services;
 
 namespace Integra.Tests;
