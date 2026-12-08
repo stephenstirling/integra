@@ -25,14 +25,20 @@ public partial class App : Application
 
     public App()
     {
+        StartupDiagnostics.Write("Constructing WinUI App.");
         _current = this;
+        UnhandledException += (_, args) =>
+            StartupDiagnostics.RecordException("Unhandled WinUI exception", args.Exception);
         InitializeComponent();
+        StartupDiagnostics.Write("WinUI App constructed.");
     }
 
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
+        StartupDiagnostics.Write("OnLaunched entered; creating main window.");
         var window = new MainWindow();
         MainWindow = window;
+        StartupDiagnostics.Write("Main window created.");
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
 
         var icon = Path.Combine(AppPaths.AssetsDir, "integra.ico");
@@ -80,7 +86,12 @@ public partial class App : Application
     public static void OnActivatedByAnotherStart(AppActivationArguments activation)
     {
         var window = MainWindow;
-        if (window is null || _current is null) return;
+        if (window is null || _current is null)
+        {
+            StartupDiagnostics.Write($"Activation received before the main window was ready. Kind={activation.Kind}.");
+            return;
+        }
+        StartupDiagnostics.Write($"Activation received by running instance. Kind={activation.Kind}.");
         window.DispatcherQueue.TryEnqueue(() =>
         {
             switch (activation.Kind)

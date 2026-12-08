@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
+        StartupDiagnostics.Write("Constructing MainWindow.");
         InitializeComponent();
 
         Title = AppInfo.Name;
@@ -58,6 +59,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => { if (!App.IsExiting) App.Quit(); };
 
         // Load the catalog and check GitHub (if due) after the window is up.
+        StartupDiagnostics.Write("MainWindow constructor completed; starting background initialization.");
         _ = StartAsync();
     }
 
@@ -107,10 +109,19 @@ public sealed partial class MainWindow : Window
 
     private async Task StartAsync()
     {
-        try { await App.Suite.InitializeAsync(DispatcherQueue); }
-        catch { /* the pages show per-app problems; a start-up failure must not close the window */ }
+        StartupDiagnostics.Write("Main window startup tasks beginning.");
+        try
+        {
+            await App.Suite.InitializeAsync(DispatcherQueue);
+            StartupDiagnostics.Write("Suite initialization completed.");
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.RecordException("Suite initialization failed; keeping the window open", ex);
+        }
 
         await CheckSelfUpdateAsync();
+        StartupDiagnostics.Write("Initial self-update check completed; main window startup is ready.");
 
         // Integra is often left running in the tray. Look again at the configured interval, and retry a held-back
         // automatic update every few minutes so it lands soon after the suite goes idle.
