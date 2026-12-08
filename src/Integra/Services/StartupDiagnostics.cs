@@ -76,7 +76,6 @@ public static class StartupDiagnostics
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             RecordException("Unobserved task exception", args.Exception);
-            args.SetObserved();
         };
     }
 }
