@@ -13,6 +13,9 @@ namespace Integra;
 public static class Program
 {
     private const string InstanceKey = "Integra.Main";
+    private static readonly ReadinessSignal Readiness = new();
+
+    public static void MarkReady() => Readiness.MarkReady();
 
     [DllImport("Microsoft.ui.xaml.dll")]
     private static extern void XamlCheckProcessRequirements();
@@ -49,6 +52,7 @@ public static class Program
 
             StartupDiagnostics.Write("Checking XAML process requirements.");
             XamlCheckProcessRequirements();
+            Readiness.Start();
             StartupDiagnostics.Write("Starting WinUI application.");
             Application.Start(_parameters =>
             {
