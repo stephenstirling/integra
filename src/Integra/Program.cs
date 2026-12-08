@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Integra.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -19,33 +20,49 @@ public static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        WinRT.ComWrappersSupport.InitializeComWrappers();
-
-        // Run by the uninstaller; must not register as the running copy or reach the one it is closing.
-        if (args.Any(a => a.Equals("--uninstall-cleanup", StringComparison.OrdinalIgnoreCase)))
-            return Shell.UninstallCleanup.Run();
-
-        var instance = AppInstance.FindOrRegisterForKey(InstanceKey);
-        // "--quit" with nothing running has nothing to close; it must not start Integra.
-        if (instance.IsCurrent && args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase))) return 0;
-        if (!instance.IsCurrent)
+        StartupDiagnostics.Initialize();
+        try
         {
-            var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-            // Redirect on a worker thread; waiting on the STA thread can deadlock.
-            Task.Run(() => instance.RedirectActivationToAsync(activation).AsTask()).Wait();
+            StartupDiagnostics.Write("Initializing WinRT.");
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+
+            // Run by the uninstaller; must not register as the running copy or reach the one it is closing.
+            if (args.Any(a => a.Equals("--uninstall-cleanup", StringComparison.OrdinalIgnoreCase)))
+                return Shell.UninstallCleanup.Run();
+
+            StartupDiagnostics.Write("Registering single-instance application key.");
+            var instance = AppInstance.FindOrRegisterForKey(InstanceKey);
+            // "--quit" with nothing running has nothing to close; it must not start Integra.
+            if (instance.IsCurrent && args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase))) return 0;
+            if (!instance.IsCurrent)
+            {
+                StartupDiagnostics.Write("A previous Integra instance exists; forwarding activation.");
+                var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+                // Redirect on a worker thread; waiting on the STA thread can deadlock.
+                Task.Run(() => instance.RedirectActivationToAsync(activation).AsTask()).Wait();
+                StartupDiagnostics.Write("Activation forwarded to the running Integra instance.");
+                return 0;
+            }
+
+            // A quit request arriving as a redirected start ("Integra.exe --quit" from the installer) is answered in App.
+            instance.Activated += (_, activation) => App.OnActivatedByAnotherStart(activation);
+
+            StartupDiagnostics.Write("Checking XAML process requirements.");
+            XamlCheckProcessRequirements();
+            StartupDiagnostics.Write("Starting WinUI application.");
+            Application.Start(_parameters =>
+            {
+                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                SynchronizationContext.SetSynchronizationContext(context);
+                _ = new App();
+            });
+            StartupDiagnostics.Write("WinUI application loop exited.");
             return 0;
         }
-
-        // A quit request arriving as a redirected start ("Integra.exe --quit" from the installer) is answered in App.
-        instance.Activated += (_, activation) => App.OnActivatedByAnotherStart(activation);
-
-        XamlCheckProcessRequirements();
-        Application.Start(_parameters =>
+        catch (Exception ex)
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App();
-        });
-        return 0;
+            StartupDiagnostics.RecordException("Fatal entry-point startup failure", ex);
+            return 1;
+        }
     }
 }
