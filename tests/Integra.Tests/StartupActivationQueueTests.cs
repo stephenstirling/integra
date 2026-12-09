@@ -72,6 +72,27 @@ public sealed class StartupActivationQueueTests
     }
 
     [Fact]
+    public async Task ConcurrentActivationsAreEitherQueuedOrLeftForLiveDispatch()
+    {
+        var queue = new StartupActivationQueue<int>();
+        var live = new System.Collections.Concurrent.ConcurrentBag<int>();
+
+        var producers = Task.Run(() =>
+            Parallel.For(0, 2000, activation =>
+            {
+                if (!queue.TryQueue(activation)) live.Add(activation);
+            }));
+
+        var startup = queue.MarkReadyAndDrain();
+        await producers;
+
+        var delivered = startup.Concat(live).ToArray();
+        Assert.Equal(2000, delivered.Length);
+        Assert.Equal(2000, delivered.Distinct().Count());
+        Assert.Equal(Enumerable.Range(0, 2000), delivered.OrderBy(value => value));
+    }
+
+    [Fact]
     public void RepeatedReadyTransitionDoesNotReplayPreviouslyDrainedActivations()
     {
         var queue = new StartupActivationQueue<string>();
