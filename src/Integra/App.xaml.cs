@@ -89,11 +89,13 @@ public partial class App : Application
         // Drain forwarded starts only after the window, dispatcher, tray, and notification handlers are ready.
         // MarkReadyAndDrain is atomic with TryQueue, so a concurrent activation is either in this batch or
         // observes the ready state and is dispatched directly. Nothing can fall into the gap between them.
-        foreach (var pending in PendingActivations.MarkReadyAndDrain())
-        {
-            ProcessActivation(this, pending);
-            if (IsExiting) break;
-        }
+        PendingActivations.MarkReadyAndProcess(
+            pending =>
+            {
+                if (!IsExiting) ProcessActivation(this, pending);
+            },
+            (pending, exception) =>
+                StartupDiagnostics.RecordException($"A queued startup activation failed. Kind={pending.Kind}.", exception));
     }
 
     /// <summary>Another start of Integra.exe was handed to this copy. Arrives on a background thread.</summary>

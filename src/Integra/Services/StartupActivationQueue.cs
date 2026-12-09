@@ -39,4 +39,30 @@ public sealed class StartupActivationQueue<T>
             return pending;
         }
     }
+
+    /// <summary>
+    /// Marks the consumer ready, then processes every queued activation in arrival order.
+    /// A failure in one activation is reported without preventing later activations from running.
+    /// Processing happens outside the queue lock so callbacks can safely trigger new activations.
+    /// </summary>
+    public int MarkReadyAndProcess(Action<T> process, Action<T, Exception> reportFailure)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(reportFailure);
+
+        var pending = MarkReadyAndDrain();
+        foreach (var activation in pending)
+        {
+            try
+            {
+                process(activation);
+            }
+            catch (Exception exception)
+            {
+                reportFailure(activation, exception);
+            }
+        }
+
+        return pending.Count;
+    }
 }
