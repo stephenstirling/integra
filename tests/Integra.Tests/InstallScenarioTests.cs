@@ -106,6 +106,25 @@ public class InstallScenarioTests : IsolatedInstallTest
     }
 
     [FixtureFact]
+    public async Task Failed_same_version_legacy_reinstall_preserves_the_existing_install()
+    {
+        var working = await InstallAsync(Release("0.2.0"));
+        var damagedDir = Fx.CopyRelease("0.2.0", Path.Combine(Work, "missing-exe"));
+        using (var zip = ZipFile.Open(Fx.ZipOf(damagedDir), ZipArchiveMode.Update))
+            zip.Entries.Single(entry => entry.Name.Equals("Porta.exe", StringComparison.OrdinalIgnoreCase)).Delete();
+
+        var brokenRelease = Release("0.2.0", hidden: name => name == "integra-app.json", dir: damagedDir);
+        var ex = await Assert.ThrowsAsync<UserFacingException>(() => InstallAsync(brokenRelease, working));
+
+        Assert.Contains("doesn't contain a program (.exe)", ex.Message);
+        Assert.True(File.Exists(working.Path));
+        Assert.Equal("Porta 0.2.0", Run(working.Path!, "--version", out var code));
+        Assert.Equal(0, code);
+        Assert.Empty(Directory.GetDirectories(Path.Combine(AppPaths.Apps, "porta"), "*.new"));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(AppPaths.Apps, "porta"), "*.rollback"));
+    }
+
+    [FixtureFact]
     public async Task An_exe_changed_after_signing_is_refused_even_if_every_checksum_matches()
     {
         var good = await InstallAsync(Release("0.2.0"));
