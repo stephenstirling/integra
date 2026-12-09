@@ -67,6 +67,11 @@ public partial class App : Application
             ShowWindow();
             Act(choice.Action, choice.AppId);
         }
+        else if (AppLaunchArguments.RequestsUpdates(string.Join(" ", startArgs)))
+        {
+            // Apps such as Arca can send users straight to Integra's built-in update center.
+            window.ShowUpdates();
+        }
         else if (startArgs.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
         {
             // Windows sign-in and the installer after a quiet update: stay out of the way.
@@ -140,6 +145,10 @@ public partial class App : Application
             case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
                                                       HasSwitch(launch.Arguments, "--quit"):
                 app.ExitIntegra();
+                break;
+            case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
+                                                      AppLaunchArguments.RequestsUpdates(launch.Arguments):
+                app.MainWindow?.ShowUpdates();
                 break;
             case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
                                                       HasSwitch(launch.Arguments, "--minimized"):
