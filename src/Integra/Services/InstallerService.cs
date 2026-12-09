@@ -222,33 +222,32 @@ public sealed class InstallerService
 
         stage("Unpacking…");
         string exe;
-        if (manifest is null)
-        {
-            exe = await Task.Run(() =>
-            {
-                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-                Directory.CreateDirectory(target);
-                ExtractSafely(file, target, ct);
-                return FindMainExe(target, entry)
-                    ?? throw new UserFacingException($"The {entry.Name} download doesn't contain a program (.exe) to run.");
-            }, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            // Unpack beside the final folder and check the signature there, so a bad download never replaces a working install.
-            // The manifest's installDir is only a hint; the app always goes into Integra's own folder.
-            var staging = target + ".new";
-            try
-            {
-                var stagedExe = await Task.Run(() =>
-                {
-                    if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
-                    Directory.CreateDirectory(staging);
-                    ExtractSafely(file, staging, ct);
-                    return FindNamedExe(staging, manifest.Exe)
-                        ?? throw new UserFacingException($"The {entry.Name} download doesn't contain {manifest.Exe}.");
-                }, ct).ConfigureAwait(false);
+        var staging = target + ".new";
+        var backup = target + ".rollback";
+        Directory.CreateDirectory(appsRoot);
 
+        // Recover an interrupted same-version replacement before starting another attempt. A backup is only
+        // created after the replacement has been fully extracted and, when present, signature-verified.
+        if (!Directory.Exists(target) && Directory.Exists(backup))
+            await Task.Run(() => Directory.Move(backup, target), ct).ConfigureAwait(false);
+
+        string stagedExe;
+        try
+        {
+            stagedExe = await Task.Run(() =>
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+                Directory.CreateDirectory(staging);
+                ExtractSafely(file, staging, ct);
+                return manifest is null
+                    ? FindMainExe(staging, entry)
+                        ?? throw new UserFacingException($"The {entry.Name} download doesn't contain a program (.exe) to run.")
+                    : FindNamedExe(staging, manifest.Exe)
+                        ?? throw new UserFacingException($"The {entry.Name} download doesn't contain {manifest.Exe}.");
+            }, ct).ConfigureAwait(false);
+
+            if (manifest is not null)
+            {
                 stage("Checking the signature…");
                 await Task.Run(() =>
                 {
@@ -257,18 +256,38 @@ public sealed class InstallerService
                     var sibling = Path.ChangeExtension(stagedExe, ".dll");
                     if (File.Exists(sibling)) SignatureVerifier.RequireSigner(sibling, manifest.SignerThumbprint);
                 }, ct).ConfigureAwait(false);
+            }
 
-                exe = await Task.Run(() =>
-                {
-                    if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-                    Directory.Move(staging, target);
-                    return Path.Combine(target, Path.GetRelativePath(staging, stagedExe));
-                }, ct).ConfigureAwait(false);
-            }
-            finally
+            // Keep the previous contents of this version folder until the replacement is in place. This matters
+            // when retrying/reinstalling the same version, not just when upgrading to a new version folder.
+            var relativeExe = Path.GetRelativePath(staging, stagedExe);
+            await Task.Run(() =>
             {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { /* ignore */ }
-            }
+                if (Directory.Exists(target))
+                {
+                    if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
+                    Directory.Move(target, backup);
+                }
+
+                try
+                {
+                    Directory.Move(staging, target);
+                }
+                catch
+                {
+                    if (!Directory.Exists(target) && Directory.Exists(backup))
+                        Directory.Move(backup, target);
+                    throw;
+                }
+            }, ct).ConfigureAwait(false);
+
+            exe = Path.Combine(target, relativeExe);
+            try { if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* stale backup is safe to clean on a later attempt */ }
+        }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { /* ignore */ }
         }
 
         // Preserve the new version, the version just replaced, and the two newest rollback entries.
