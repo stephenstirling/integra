@@ -20,6 +20,7 @@ public partial class App : Application
     public static bool IsExiting { get; private set; }
 
     private static App? _current;
+    private static readonly StartupActivationQueue<AppActivationArguments> PendingActivations = new();
     private TrayIcon? _tray;
     private Notifications? _notifications;
 
@@ -84,38 +85,60 @@ public partial class App : Application
         // The main window, tray icon, notifications, and activation handlers are now initialized.
         Program.MarkReady();
         StartupDiagnostics.Write("Main window launch handling completed; readiness announced.");
+
+        // Drain forwarded starts only after the window, dispatcher, tray, and notification handlers are ready.
+        // MarkReadyAndDrain is atomic with TryQueue, so a concurrent activation is either in this batch or
+        // observes the ready state and is dispatched directly. Nothing can fall into the gap between them.
+        foreach (var pending in PendingActivations.MarkReadyAndDrain())
+        {
+            ProcessActivation(this, pending);
+            if (IsExiting) break;
+        }
     }
 
     /// <summary>Another start of Integra.exe was handed to this copy. Arrives on a background thread.</summary>
     public static void OnActivatedByAnotherStart(AppActivationArguments activation)
     {
-        var window = MainWindow;
-        if (window is null || _current is null)
+        if (PendingActivations.TryQueue(activation))
         {
-            StartupDiagnostics.Write($"Activation received before the main window was ready. Kind={activation.Kind}.");
+            StartupDiagnostics.Write($"Activation received during startup; queued until the main window is ready. Kind={activation.Kind}.");
             return;
         }
-        StartupDiagnostics.Write($"Activation received by running instance. Kind={activation.Kind}.");
-        window.DispatcherQueue.TryEnqueue(() =>
+
+        var app = _current;
+        var window = MainWindow;
+        if (app is null || window is null)
         {
-            switch (activation.Kind)
-            {
-                case ExtendedActivationKind.AppNotification when activation.Data is AppNotificationActivatedEventArgs clicked:
-                    _current.ShowWindow();
-                    if (Notifications.Parse(clicked.Arguments) is { } choice) _current.Act(choice.Action, choice.AppId);
-                    break;
-                case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
-                                                          HasSwitch(launch.Arguments, "--quit"):
-                    _current.ExitIntegra();
-                    break;
-                case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
-                                                          HasSwitch(launch.Arguments, "--minimized"):
-                    break; // a sign-in start while already running changes nothing
-                default:
-                    _current.ShowWindow();
-                    break;
-            }
-        });
+            // The queue is marked ready only after both are initialized. Keep this defensive fallback
+            // rather than silently dropping an activation if startup invariants ever change.
+            StartupDiagnostics.Write($"Activation could not be dispatched because the application shell is unavailable. Kind={activation.Kind}.");
+            return;
+        }
+
+        StartupDiagnostics.Write($"Activation received by running instance. Kind={activation.Kind}.");
+        window.DispatcherQueue.TryEnqueue(() => ProcessActivation(app, activation));
+    }
+
+    /// <summary>Processes a forwarded activation on the UI thread after the shell is initialized.</summary>
+    private static void ProcessActivation(App app, AppActivationArguments activation)
+    {
+        switch (activation.Kind)
+        {
+            case ExtendedActivationKind.AppNotification when activation.Data is AppNotificationActivatedEventArgs clicked:
+                app.ShowWindow();
+                if (Notifications.Parse(clicked.Arguments) is { } choice) app.Act(choice.Action, choice.AppId);
+                break;
+            case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
+                                                      HasSwitch(launch.Arguments, "--quit"):
+                app.ExitIntegra();
+                break;
+            case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
+                                                      HasSwitch(launch.Arguments, "--minimized"):
+                break; // a sign-in start while already running changes nothing
+            default:
+                app.ShowWindow();
+                break;
+        }
     }
 
     private static bool HasSwitch(string? arguments, string name) =>
