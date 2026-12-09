@@ -107,6 +107,13 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
+    /// <summary>Opens the built-in update center, including when Integra was already running in the tray.</summary>
+    public void ShowUpdates()
+    {
+        ShowAndFocus();
+        Nav.SelectedItem = UpdatesItem;
+    }
+
     private async Task StartAsync()
     {
         StartupDiagnostics.Write("Main window startup tasks beginning.");
