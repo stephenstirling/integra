@@ -61,6 +61,13 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Text="Diagnostics" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="If Integra fails to start, or a forwarded launch or notification is not handled, the local startup log records what happened. It stays on this PC and does not include command-line arguments or credentials." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <Button Content="Open startup log" Click="OpenStartupLog_Click" HorizontalAlignment="Left" />
+                <TextBlock x:Name="DiagnosticsStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Text="Third-party apps" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <ToggleSwitch x:Name="ThirdPartySwitch" Header="Show third-party apps"
                               OnContent="On" OffContent="Off" Toggled="ThirdPartySwitch_Toggled" />

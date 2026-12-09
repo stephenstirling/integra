@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Integra.Models;
 using Integra.Services;
 using Microsoft.UI.Xaml;
@@ -43,6 +44,26 @@ public sealed partial class SettingsPage : Page
         ShowTokenState();
         VersionText.Text = $"{AppInfo.Name} {AppInfo.Version}  ·  © Stephen Stirling";
         _loading = false;
+    }
+
+    private void OpenStartupLog_Click(object sender, RoutedEventArgs e)
+    {
+        var path = StartupDiagnostics.LogPath;
+        if (!File.Exists(path))
+        {
+            DiagnosticsStatus.Text = "No startup log has been written yet. If you are investigating a failed launch, try reproducing it and check here again.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            DiagnosticsStatus.Text = "Opened the local startup log.";
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsStatus.Text = "Couldn't open the startup log: " + ex.Message;
+        }
     }
 
     private void ShowTokenState()
