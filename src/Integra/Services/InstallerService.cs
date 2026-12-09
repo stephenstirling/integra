@@ -221,6 +221,7 @@ public sealed class InstallerService
         await EnsureStoppedAsync(entry, existing, stage, ct).ConfigureAwait(false);
 
         stage("Unpacking…");
+        string exe;
         var staging = target + ".new";
         var backup = target + ".rollback";
         Directory.CreateDirectory(appsRoot);
