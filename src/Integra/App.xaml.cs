@@ -116,7 +116,14 @@ public partial class App : Application
         }
 
         StartupDiagnostics.Write($"Activation received by running instance. Kind={activation.Kind}.");
-        window.DispatcherQueue.TryEnqueue(() => ProcessActivation(app, activation));
+        DispatcherActivationDispatch.TryEnqueue(
+            callback => window.DispatcherQueue.TryEnqueue(() => callback()),
+            () => ProcessActivation(app, activation),
+            (message, exception) =>
+            {
+                if (exception is null) StartupDiagnostics.Write(message);
+                else StartupDiagnostics.RecordException(message, exception);
+            });
     }
 
     /// <summary>Processes a forwarded activation on the UI thread after the shell is initialized.</summary>
