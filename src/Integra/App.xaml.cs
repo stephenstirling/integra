@@ -148,7 +148,7 @@ public partial class App : Application
                 break;
             case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
                                                       AppLaunchArguments.RequestsUpdates(launch.Arguments):
-                app.MainWindow?.ShowUpdates();
+                MainWindow?.ShowUpdates();
                 break;
             case ExtendedActivationKind.Launch when activation.Data is ILaunchActivatedEventArgs launch &&
                                                       HasSwitch(launch.Arguments, "--minimized"):
