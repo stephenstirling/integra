@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Integra\Models\*.cs" Link="Linked\Models\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\Integra\Services\*.cs" Link="Linked\Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Integra\AppLaunchArguments.cs" Link="Linked\AppLaunchArguments.cs" />
   </ItemGroup>
 
   <ItemGroup>
