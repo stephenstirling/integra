@@ -742,19 +742,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             var previous = item.IsDetected ? null : item.Record;
             var wasRunning = restartIfRunning && previous?.ExeName is { Length: > 0 } running && AppStopper.IsRunning(running);
             var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent);
-            record.History = previous?.History?.ToList() ?? new List<InstallHistoryEntry>();
-            if (record.Kind == InstallKind.Portable && previous is { Kind: InstallKind.Portable, Path: { Length: > 0 } oldPath, SignerThumbprint: { Length: > 0 } oldSigner } && File.Exists(oldPath))
-            {
-                record.History.Insert(0, new InstallHistoryEntry
-                {
-                    Version = previous.Version, Path = oldPath, ExeName = previous.ExeName ?? Path.GetFileName(oldPath),
-                    AssetName = previous.AssetName, StopCommand = previous.StopCommand,
-                    SignerThumbprint = oldSigner, InstalledAt = previous.InstalledAt,
-                });
-            }
-            record.History = record.History
-                .Where(h => !string.Equals(h.Path, record.Path, StringComparison.OrdinalIgnoreCase))
-                .Take(3).ToList();
+            record.History = InstallerService.HistoryAfterInstall(previous, record);
 
             _store.Set(record);
             item.Record = record;
