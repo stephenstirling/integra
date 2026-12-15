@@ -58,7 +58,8 @@ public class InstallScenarioTests : IsolatedInstallTest
         Assert.False(PortaRunning());                         // closed cleanly by "Porta.exe --quit"
         Assert.Equal("0.2.1", v2.Version);
         Assert.Equal("Porta 0.2.1", Run(v2.Path!, "--version", out _));
-        Assert.Equal(new[] { "0.2.1" }, Directory.GetDirectories(Path.Combine(AppPaths.Apps, "porta")).Select(Path.GetFileName));  // old version removed
+        Assert.Equal(new[] { "0.2.0", "0.2.1" }, Directory.GetDirectories(Path.Combine(AppPaths.Apps, "porta")).Select(Path.GetFileName).Order());  // old version kept for rollback
+        Assert.True(File.Exists(v1.Path));
     }
 
     [FixtureFact]

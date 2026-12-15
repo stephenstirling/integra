@@ -290,33 +290,7 @@ public sealed class InstallerService
             try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { /* ignore */ }
         }
 
-        // Preserve the new version, the version just replaced, and the two newest rollback entries.
-        // Explicit paths avoid timestamp ties accidentally deleting a version still listed in history.
-        // User data is stored outside these version folders and is never touched here.
-        await Task.Run(() =>
-        {
-            var retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(target) };
-            void KeepVersion(string? exePath)
-            {
-                if (string.IsNullOrWhiteSpace(exePath)) return;
-                try
-                {
-                    var folder = Path.GetDirectoryName(Path.GetFullPath(exePath));
-                    if (folder is not null && folder.StartsWith(Path.GetFullPath(appsRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                        retained.Add(folder);
-                }
-                catch { /* Ignore malformed legacy history; it must not interrupt a successful install. */ }
-            }
-            KeepVersion(existing?.Path);
-            foreach (var prior in (existing?.History ?? new List<InstallHistoryEntry>()).Take(2))
-                KeepVersion(prior.Path);
-
-            foreach (var dir in Directory.EnumerateDirectories(appsRoot))
-            {
-                if (retained.Contains(Path.GetFullPath(dir))) continue;
-                try { Directory.Delete(dir, recursive: true); } catch { /* in use; leave it for a later cleanup */ }
-            }
-        }, ct).ConfigureAwait(false);
+        await Task.Run(() => RemoveOldVersions(appsRoot, target, existing), ct).ConfigureAwait(false);
 
         return new InstallRecord
         {
@@ -330,6 +304,62 @@ public sealed class InstallerService
             SignerThumbprint = manifest is null ? null : ReleaseManifest.NormalizeThumbprint(manifest.SignerThumbprint),
             InstalledAt = DateTimeOffset.UtcNow,
         };
+    }
+
+    /// <summary>
+    /// After a portable install: deletes the version folders under <paramref name="appsRoot"/> except the new one, the
+    /// version just replaced and the two newest rollback entries, so rollback has something to go back to.
+    /// Explicit paths avoid timestamp ties accidentally deleting a version still listed in history.
+    /// User data is stored outside these version folders and is never touched here.
+    /// </summary>
+    public static void RemoveOldVersions(string appsRoot, string target, InstallRecord? existing)
+    {
+        var retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(target) };
+        void KeepVersion(string? exePath)
+        {
+            if (string.IsNullOrWhiteSpace(exePath)) return;
+            try
+            {
+                // The version folder directly under appsRoot, not the exe's own folder: a zip often unpacks into a
+                // sub-folder (porta\0.3.9\Porta-0.3.9-win-x64\Porta.exe), and keeping only that let 0.3.9 be deleted.
+                var root = Path.GetFullPath(appsRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                var full = Path.GetFullPath(exePath);
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+                var first = full[root.Length..].Split(Path.DirectorySeparatorChar)[0];
+                if (Path.Combine(root, first) != full) retained.Add(Path.Combine(root, first));
+            }
+            catch { /* Ignore malformed legacy history; it must not interrupt a successful install. */ }
+        }
+        KeepVersion(existing?.Path);
+        foreach (var prior in (existing?.History ?? new List<InstallHistoryEntry>()).Take(2))
+            KeepVersion(prior.Path);
+
+        foreach (var dir in Directory.EnumerateDirectories(appsRoot))
+        {
+            if (retained.Contains(Path.GetFullPath(dir))) continue;
+            try { Directory.Delete(dir, recursive: true); } catch { /* in use; leave it for a later cleanup */ }
+        }
+    }
+
+    /// <summary>
+    /// The rollback list after installing <paramref name="record"/> over <paramref name="previous"/>: the replaced portable
+    /// version first, when its signed exe is still on disk, then the older entries, at most three.
+    /// </summary>
+    public static List<InstallHistoryEntry> HistoryAfterInstall(InstallRecord? previous, InstallRecord record)
+    {
+        var history = previous?.History?.ToList() ?? new List<InstallHistoryEntry>();
+        if (record.Kind == InstallKind.Portable && previous is { Kind: InstallKind.Portable, Path: { Length: > 0 } oldPath, SignerThumbprint: { Length: > 0 } oldSigner } && File.Exists(oldPath))
+        {
+            history.Insert(0, new InstallHistoryEntry
+            {
+                Version = previous.Version, Path = oldPath, ExeName = previous.ExeName ?? Path.GetFileName(oldPath),
+                AssetName = previous.AssetName, StopCommand = previous.StopCommand,
+                SignerThumbprint = oldSigner, InstalledAt = previous.InstalledAt,
+            });
+        }
+        return history
+            .Where(h => !string.Equals(h.Path, record.Path, StringComparison.OrdinalIgnoreCase))
+            .Take(3).ToList();
     }
 
     /// <summary>
