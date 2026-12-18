@@ -8,7 +8,10 @@ param(
     [Parameter(Mandatory)] [string] $OutFile,
     [string] $Repo = 'stephenstirling/integra',
     # Set when the commit being released already carries the new release tag, so the "previous" one is found from its parent.
-    [switch] $FromParent
+    [switch] $FromParent,
+    # Set when the release workflow makes a build attestation (public repositories only); without one, the notes don't
+    # tell people to run `gh attestation verify`, which would fail.
+    [switch] $Attested
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,6 +29,9 @@ $since = if ($previous) { "since $previous" } else { 'in this first release' }
 
 $zip = "Integra-$Version-win-x64.zip"
 $setup = "Integra-$Version-win-x64-setup.exe"
+$whoBuiltIt = if ($Attested) {
+    "`n- **Who built it:** with the [GitHub CLI](https://cli.github.com/), run ``gh attestation verify .\$zip -R $Repo``. This proves the file was built by this repository's release workflow."
+} else { '' }
 $notes = @"
 ## What's changed $since
 
@@ -46,8 +52,7 @@ To remove Integra: if you used the installer, uninstall it from Windows *Setting
 
 ## Verify your download
 
-- **Checksum:** in PowerShell, run ``Get-FileHash .\$zip -Algorithm SHA256`` (or the same for ``$setup``) and compare it with the matching line in **SHA256SUMS.txt**.
-- **Who built it:** with the [GitHub CLI](https://cli.github.com/), run ``gh attestation verify .\$zip -R $Repo``. This proves the file was built by this repository's release workflow.
+- **Checksum:** in PowerShell, run ``Get-FileHash .\$zip -Algorithm SHA256`` (or the same for ``$setup``) and compare it with the matching line in **SHA256SUMS.txt**.$whoBuiltIt
 - **Signature:** right-click ``Integra.exe`` (or the installer) > Properties > Digital Signatures > Details > View Certificate. The certificate thumbprint should be:
 
 ``````
