@@ -96,9 +96,11 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
           THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
           PUBLISH: ${{ steps.ver.outputs.publish }}
+          PRIVATE: ${{ github.event.repository.private }}
         run: |
           $notesArgs = @{ Version = $env:VERSION; Thumbprint = $env:THUMBPRINT; OutFile = (Join-Path $env:RUNNER_TEMP 'release-notes.md'); Repo = $env:GITHUB_REPOSITORY }
           if ($env:PUBLISH -eq 'true') { $notesArgs.FromParent = $true }   # the release tag sits on this commit
+          if ($env:PRIVATE -ne 'true') { $notesArgs.Attested = $true }     # the same rule as "Attest build provenance" below
           ./tools/New-ReleaseNotes.ps1 @notesArgs
           Get-Content (Join-Path $env:RUNNER_TEMP 'release-notes.md') | Out-File $env:GITHUB_STEP_SUMMARY -Append
 
