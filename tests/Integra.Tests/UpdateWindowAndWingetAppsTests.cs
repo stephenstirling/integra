@@ -208,6 +208,36 @@ public class ReleaseNowTests
         Assert.Null(GitHubReleaseClient.ParseAheadBy(doc.RootElement));
     }
 
+    [Theory]
+    [InlineData("""{"permissions":{"admin":true,"push":true,"pull":true}}""", true)]
+    [InlineData("""{"permissions":{"admin":false,"push":true,"pull":true}}""", true)]
+    [InlineData("""{"permissions":{"admin":false,"push":false,"pull":true}}""", false)]
+    [InlineData("""{"name":"arca"}""", false)]
+    [InlineData("""{"message":"Bad credentials"}""", false)]
+    public void Only_someone_who_may_push_to_the_repository_can_release(string json, bool expected)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal(expected, GitHubReleaseClient.ParseMayPush(doc.RootElement));
+    }
+
+    [Fact]
+    public void Third_party_apps_never_get_a_release_offered()
+    {
+        var steam = new CatalogEntry { Id = "steam", Source = "thirdParty", Owner = "valve", Repo = "steam" };
+        Assert.False(GitHubReleaseClient.CanReleaseAsync(steam).GetAwaiter().GetResult());
+    }
+
+    [Fact]
+    public void The_merged_section_is_looked_up_only_after_the_push_check()
+    {
+        var suite = File.ReadAllText(RepoFile("src/Integra/ViewModels/SuiteManager.cs"));
+        Assert.Matches(@"OwnsRepository\(item\.Entry\) && await GitHubReleaseClient\.CanReleaseAsync\(item\.Entry\)\s*\? await GitHubReleaseClient\.GetUnreleasedCountAsync", suite);
+        Assert.Equal(1, suite.Split("GetUnreleasedCountAsync").Length - 1);
+    }
+
+    private static string RepoFile(string relative, [System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
+
     [Fact]
     public void Third_party_apps_never_get_a_release_started()
     {

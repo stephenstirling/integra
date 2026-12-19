@@ -81,6 +81,39 @@ public static class GitHubReleaseClient
     }
 
     /// <summary>
+    /// Whether the saved token's account may push to the app's repository (GitHub's "permissions" on the repository).
+    /// Only then does Integra look for merged work not yet released and offer Release now; without a token nothing is
+    /// asked, and anyone else's token gets false.
+    /// </summary>
+    public static async Task<bool> CanReleaseAsync(CatalogEntry entry, CancellationToken ct = default)
+    {
+        if (GitHubAccess.TokenFor(entry) is not { } token) return false;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var url = $"https://api.github.com/repos/{Uri.EscapeDataString(entry.Owner)}/{Uri.EscapeDataString(entry.Repo)}";
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (!GitHubAccess.MayAttachTo(request.RequestUri!)) return false;
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return false;
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
+            return ParseMayPush(doc.RootElement);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException or JsonException) && !ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    internal static bool ParseMayPush(JsonElement repo) =>
+        repo.ValueKind == JsonValueKind.Object && repo.TryGetProperty("permissions", out var p) && p.ValueKind == JsonValueKind.Object
+        && (p.TryGetProperty("push", out var push) && push.ValueKind == JsonValueKind.True
+            || p.TryGetProperty("admin", out var admin) && admin.ValueKind == JsonValueKind.True);
+
+    /// <summary>
     /// How many commits the default branch has that the release tagged <paramref name="tag"/> doesn't: merged work not yet
     /// released. Null when GitHub can't say (no access, tag missing). One small request.
     /// </summary>
@@ -111,14 +144,14 @@ public static class GitHubReleaseClient
 
     public enum ReleaseStart { Started, NeedsToken, NoPermission, NoWorkflow, Failed }
 
-    /// <summary>Name of the workflow in each of Stephen Stirling's app repositories that releases what main has merged.</summary>
+    /// <summary>Name of the workflow in each of Stephen Stirling's app repositories that releases what main has merged (run by hand only).</summary>
     public const string ReleaseWorkflow = "nightly-release.yml";
 
     public static string ReleaseWorkflowPage(CatalogEntry entry) =>
         $"https://github.com/{entry.Owner}/{entry.Repo}/actions/workflows/{ReleaseWorkflow}";
 
     /// <summary>
-    /// Starts the app's release workflow on main now, instead of waiting for the night. Needs the saved token to have
+    /// Starts the app's release workflow on main now. Needs the saved token to have
     /// "Actions: Read and write" on that repository; without it the caller sends the person to the workflow's page.
     /// </summary>
     public static async Task<ReleaseStart> StartReleaseAsync(CatalogEntry entry, CancellationToken ct = default)
