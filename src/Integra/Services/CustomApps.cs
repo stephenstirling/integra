@@ -24,7 +24,7 @@ public static class CustomApps
         WingetId = app.WingetId,
         Homepage = app.Homepage.Length > 0 ? app.Homepage : ManifestUrl(app.WingetId),
         // Windows lists it under its own name, with the version after it; the publisher is left out because the uninstall
-        // entry often spells it differently ("Igor Pavlov" for 7-Zip).
+        // entry often spells it differently ("Example Ltd" in winget, "Example Limited" in Windows).
         Detect = new DetectRule { DisplayName = app.Name },
         AddedByUser = true,
     };
