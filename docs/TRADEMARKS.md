@@ -13,31 +13,31 @@ unchanged, and never to suggest approval. Third-party apps are always labelled "
 
 ## Logos in this repository
 
-`src/Integra/Assets/Apps/brand/` holds logo images for the third-party apps: official images supplied by the
-repository owner for ArtCraft, Battle.net, Chrome, Discord, Epic Games, NVIDIA, Steam, VLC and Vencord (cropped square, background
-removed where needed).
-
-This repository and Integra's releases are public, and these logos are included in them. Their owners' brand rules
-have not all been verified (see below). To leave a logo out, delete its file from `Assets/Apps/brand/` (Integra then
-shows its neutral icon); an owner who asks will have theirs removed promptly.
+`src/Integra/Assets/Apps/brand/` holds one logo: VLC's cone (`vlc.png`). VideoLAN's logo page lets anyone use the cone
+to refer to VLC, as long as it doesn't suggest VideoLAN endorses the use. The other third-party apps show Integra's
+neutral icon until they are installed, then their own icon (below). A test (BrandLogoTests) keeps any other logo out.
 
 ## Brand rules checked so far
 
-| App | Status |
-|---|---|
-| ArtCraft | Dual MIT/Apache-2.0 for code; no brand policy found |
-| Vencord | GPL-3.0 for code; no brand policy checked |
-| VLC | VideoLAN's legal page was not reachable when checked; not verified |
-| Chrome | Google's brand guidelines page was not reachable when checked; not verified |
-| Steam | Valve's published branding guidelines are written for Steamworks partners; not verified for this use |
-| Epic Games Launcher | Epic publishes non-licensee trademark guidelines; not read in full |
-| Discord, Battle.net, NVIDIA | Not verified |
+| App | What the owner's published rules say | Logo bundled |
+|---|---|---|
+| VLC | VideoLAN: the cone may be used to refer to VLC, without suggesting endorsement | Yes |
+| Chrome | Google: brand features need Google's permission first | No |
+| NVIDIA app | NVIDIA: no use that NVIDIA hasn't authorised in writing | No |
+| Discord | Discord: its logos need Discord's permission, except where its brand page allows | No |
+| Battle.net | Blizzard: only for the activities its own policies list (fan sites, tournaments, custom maps) | No |
+| Steam | Valve: rules written for Steamworks partners; the logo must not be a prominent feature | No |
+| Epic Games Launcher | Epic: logo use generally needs a trademark licence | No |
+| ArtCraft | Dual MIT/Apache-2.0 for code; no brand policy found | No |
+| Vencord | GPL-3.0 for code; no brand policy found | No |
+
+Releases up to 0.5.6 bundled all nine logos; from 0.5.7 only VLC's is included.
 
 Nothing here is legal advice.
 
 ## Real logos from installed apps
 
 Once a third-party app is installed or found on the PC, Integra shows the icon of its own program file (read from the
-installed copy through Windows) in place of the bundled tile. Order of preference: a file in
-`%LOCALAPPDATA%\Integra\Icons`, the installed app's own icon, the bundled tile, the neutral icon. Apps whose
-registration doesn't point at an `.exe` (Discord's points at an icon file) keep the tile.
+installed copy through Windows) in place of the neutral tile. Order of preference: a file in
+`%LOCALAPPDATA%\Integra\Icons`, a bundled logo (VLC only), the installed app's own icon, the neutral icon. Apps whose
+registration doesn't point at an `.exe` (Discord's points at an icon file) keep the neutral icon.
