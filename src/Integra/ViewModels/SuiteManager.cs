@@ -42,8 +42,14 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// apps with their own setup wizard, apps Integra only detected, and apps whose automatic update failed.
     /// </summary>
     public IReadOnlyList<AppItem> UpdatesNeedingYou =>
-        Updatable.Where(item => !_settings.Current.AutoUpdate || !CanUpdateUnattended(item) || item.IsDetected ||
+        UpdatableByIntegra.Where(item => !_settings.Current.AutoUpdate || !CanUpdateUnattended(item) || item.IsDetected ||
                                 _autoFailed.Contains(AutoKey(item))).ToList();
+
+    /// <summary>
+    /// The updates Integra installs itself, with Update all and automatic updates. Apps that update themselves are listed on
+    /// the Updates page too, but only updated, restarted or opened when the person clicks their own row.
+    /// </summary>
+    public List<AppItem> UpdatableByIntegra => Updatable.Where(a => a.UpdateAvailable && !a.Entry.SelfUpdates).ToList();
 
     /// <summary>Tools whose change the program they modify has undone (Vencord after a Discord update).</summary>
     public IReadOnlyList<AppItem> NeedingRepair => Apps.Where(a => a.NeedsRepair).ToList();
@@ -269,8 +275,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public bool IsBusy => _updatingAll || _gate.CurrentCount == 0 || Apps.Any(a => a.IsBusy);
     public bool HasUpdates => Updatable.Count > 0;
     public bool NoUpdates => Updatable.Count == 0 && SuppressedUpdates.Count == 0 && _selfUpdate is null && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
-    public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
-    public string UpdateAllText => _updatingAll ? "Updating…" : Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
+    public bool CanUpdateAll => !_updatingAll && UpdatableByIntegra.Count > 0 && !Updatable.Any(a => a.IsBusy);
+    public string UpdateAllText => _updatingAll ? "Updating…" : UpdatableByIntegra.Count is > 1 and var n ? $"Update all ({n})" : "Update all";
     public string? CheckMessage => _checkMessage;
     public string CheckProblemTitle => _checkTitle ?? "";
     public bool HasCheckMessage => _checkMessage is not null;
@@ -345,7 +351,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RefreshToolStates();
             if (IsCheckDue()) await CheckNowAsync();
             else if (_retryChecksAt is { } retry && DateTimeOffset.UtcNow >= retry && CanRetryFailedChecks) await RetryFailedChecksAsync();
-            else if (_settings.Current.AutoUpdate && Updatable.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
+            else if (_settings.Current.AutoUpdate && UpdatableByIntegra.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
         };
         _timer.Start();
     }
@@ -505,8 +511,56 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 Record(item, ActivityKind.NeedsRepair, null, null, automatic: true);
             item.NeedsRepair = needs;
         }
+        // An app that updates itself may have downloaded its update since: Discord's newer app folder, Chrome's new_chrome.exe.
+        var stagedChanged = false;
+        foreach (var item in _allItems.Where(a => a.Entry.PendingUpdate.Length > 0))
+        {
+            var staged = item.Record is null ? null : SelfUpdatingApps.FindStaged(item.Entry);
+            if (staged == item.StagedVersion) continue;
+            item.StagedVersion = staged;
+            stagedChanged = true;
+        }
+        if (stagedChanged) RebuildUpdatable();
         Notify();
         AttentionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Finishes an update the app downloaded itself (Discord's "Update Ready!"): asks it to close, waits, and opens it again.
+    /// The page asks the person first. Nothing is force-closed: an app that stays in the notification area gets two minutes
+    /// to be quit from there, and is otherwise left running as it was.
+    /// </summary>
+    public async Task RestartToFinishUpdateAsync(AppItem item)
+    {
+        if (!item.CanRestartToFinish || item.IsBusy || item.Record is not { } record) return;
+        var folder = SelfUpdatingApps.InstallFolder(item.Entry);
+        var exe = SelfUpdatingApps.ExeName(item.Entry);
+        item.BeginWork($"Closing {item.Name}…");
+        try
+        {
+            if (!await SelfUpdatingApps.CloseAsync(exe, folder, TimeSpan.FromSeconds(15)))
+            {
+                item.SetStage($"{item.Name} is still open in the notification area. Right-click its icon there and choose Quit; Integra then opens it again.");
+                if (!await SelfUpdatingApps.WaitForExitAsync(exe, folder, TimeSpan.FromMinutes(2)))
+                {
+                    item.ActionError = $"{item.Name} is still running, so Integra left it open. To finish its update, quit {item.Name} from its icon in the notification area, then open it again.";
+                    return;
+                }
+            }
+            item.SetStage($"Starting {item.Name}…");
+            InstallerService.Open(item.Entry, record);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            item.ActionError = $"Couldn't open {item.Name} again: {ex.Message}";
+        }
+        finally
+        {
+            item.EndWork();
+        }
+        // Once the new copy is running, its folder is the newest, and the row goes back to its usual state.
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        await DetectInstalledAsync();
     }
 
     // ---------- checking for updates ----------
@@ -610,7 +664,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RebuildUpdatable();
         }
 
-        if (updateLastChecked && _settings.Current.AutoUpdate && Updatable.Count > 0)
+        if (updateLastChecked && _settings.Current.AutoUpdate && UpdatableByIntegra.Count > 0)
             await UpdateAllAsync(automatic: true);
     }
 
@@ -620,7 +674,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public void DeferUpdate(AppItem item)
     {
-        if (item.Latest is null || !item.UpdateAvailable) return;
+        if (item.Latest is null || !item.HasWaitingUpdate) return;
         _settings.Update(s =>
         {
             s.SkippedUpdateVersions.Remove(item.Id);
@@ -632,7 +686,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public void SkipUpdate(AppItem item)
     {
-        if (item.Latest is null || !item.UpdateAvailable) return;
+        if (item.Latest is null || !item.HasWaitingUpdate) return;
         _settings.Update(s =>
         {
             s.DeferredUpdateVersions.Remove(item.Id);
@@ -830,7 +884,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
-        if (automatic && Updatable.Count > 0 && AutomaticUpdatesWaitReason() is { } wait)
+        if (automatic && UpdatableByIntegra.Count > 0 && AutomaticUpdatesWaitReason() is { } wait)
         {
             if (_settings.Current.UpdatesWaitingSince is null)
                 _settings.Update(s => s.UpdatesWaitingSince = DateTime.Now);
@@ -839,7 +893,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
         if (_settings.Current.UpdatesWaitingSince is not null)
             _settings.Update(s => s.UpdatesWaitingSince = null);
-        var eligible = Updatable.ToList()
+        var eligible = UpdatableByIntegra
             .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
         var waiting = automatic
@@ -987,13 +1041,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private void RebuildUpdatable()
     {
         foreach (var item in Apps) item.IsKept = UpdateVisibility.IsKept(item.Id, _settings.Current.KeptApps);
-        var candidates = Apps.Where(a => a.UpdateAvailable).ToList();
+        var candidates = Apps.Where(a => a.HasWaitingUpdate).ToList();
         var visible = candidates.Where(a => !IsUpdateSuppressed(a)).ToList();
         var suppressed = candidates.Except(visible).ToList();
 
         foreach (var item in candidates)
             item.SuppressionLabel = item.IsKept
-                ? UpdateVisibility.KeptLabel(item.Record!.Version, item.Latest!.Version)
+                ? UpdateVisibility.KeptLabel(item.Record!.Version, item.Latest?.Version ?? item.StagedVersion ?? "")
                 : IsUpdateSuppressed(item)
                 ? UpdateVisibility.SuppressionLabel(item.Id, item.Latest!.Version,
                     _settings.Current.SkippedUpdateVersions,

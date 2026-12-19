@@ -79,7 +79,7 @@
 
         <!-- Detail view: spacious metadata and actions, while keeping all state in AppItem. -->
         <DataTemplate x:Key="AppDetailTemplate" x:DataType="vm:AppItem">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Background="Transparent">
                 <StackPanel Spacing="0" Padding="36,32,36,28" MaxWidth="900" HorizontalAlignment="Stretch">
                     <Grid ColumnSpacing="22" Padding="0,0,0,26">
                         <Grid.ColumnDefinitions>
@@ -149,6 +149,10 @@
                     <InfoBar Severity="Informational" IsOpen="{x:Bind IsDetected, Mode=OneWay}"
                              IsClosable="False" Title="Installed outside Integra"
                              Message="{x:Bind DetectedNote, Mode=OneWay}" Margin="0,0,0,14" />
+
+                    <InfoBar Severity="Informational" IsOpen="{x:Bind HasSelfUpdateNote, Mode=OneWay}"
+                             IsClosable="False" Title="Updates itself"
+                             Message="{x:Bind SelfUpdateNote, Mode=OneWay}" Margin="0,0,0,14" />
 
                     <InfoBar Severity="Informational" IsOpen="{x:Bind HasKeptNote, Mode=OneWay}"
                              IsClosable="False" Title="Kept on this version"

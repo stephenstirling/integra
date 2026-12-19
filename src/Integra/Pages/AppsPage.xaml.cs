@@ -158,7 +158,8 @@ public sealed partial class AppsPage : Page
         if (ItemOf(sender) is { } item)
         {
             AppList.SelectedItem = item;
-            await Suite.PerformListActionAsync(item);
+            if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+            else await Suite.PerformListActionAsync(item);
         }
     }
 
@@ -224,7 +225,11 @@ public sealed partial class AppsPage : Page
         {
             XamlRoot = XamlRoot,
             Title = "Install several apps",
-            Content = new ScrollViewer { Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0) },   // room for the scroll bar
+            Content = new ScrollViewer   // room for the scroll bar; the background lets the wheel work over empty space too
+            {
+                Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            },
             PrimaryButtonText = "Install selected",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -250,7 +255,9 @@ public sealed partial class AppsPage : Page
     private async void Primary_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;
-        if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
+        if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+        else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
+        else if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
         else await Suite.InstallOrUpdateAsync(item);
     }
 

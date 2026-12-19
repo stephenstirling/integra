@@ -5,20 +5,29 @@ using Xunit;
 namespace Integra.Tests;
 
 /// <summary>
-/// Every scrolling area keeps a strip on the right for its scroll bar, so the bar never covers buttons or text,
-/// whether it is showing or not.
+/// Scroll areas fill the window to its right edge, like Windows Settings, so the scroll bar sits there and never covers
+/// buttons or text, while the content keeps its column. The mouse wheel works anywhere, the empty area included.
 /// </summary>
 public class ScrollBarSpaceTests
 {
     private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
-        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative)));
+        File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative))).Replace("\r\n", "\n");
 
     [Fact]
-    public void The_updates_page_scroll_bar_has_its_own_strip_in_the_page_margin()
+    public void The_updates_page_scrolls_across_the_whole_window_with_the_content_in_its_column()
     {
         var page = RepoFile("src/Integra/Pages/UpdatesPage.xaml");
-        Assert.Contains("<Grid Padding=\"32,24,32,16\"", page);   // the 20px strip fits inside the page's right margin
-        Assert.Contains("<ScrollViewer Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\" Margin=\"0,0,-20,0\" Padding=\"0,0,20,0\">", page);
+        // The scroll area fills the window, so its bar is at the window's right edge, and it takes the wheel over empty space.
+        Assert.Contains("<ScrollViewer x:Name=\"PageScroller\" Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\" Background=\"Transparent\">", page);
+        Assert.DoesNotContain("MaxWidth=\"900\" HorizontalAlignment=\"Left\"", page);
+        Assert.DoesNotContain("Margin=\"0,0,-20,0\"", page);
+        // Header, progress and content share one column: at most 836 wide, 32 in from both sides (900 in all, as before).
+        Assert.Equal(3, Regex.Matches(page, "<ColumnDefinition Width=\"\\*\" MaxWidth=\"836\" />").Count);
+        Assert.Equal(2, Regex.Matches(page, "<Grid( Grid.Row=\"1\")? Margin=\"32,0,32,0\">").Count);
+        Assert.Contains("<Grid Margin=\"32,0,32,16\">", page);
+        // The header above the scroll area passes the wheel on.
+        Assert.Contains("PointerWheelChanged=\"Page_PointerWheelChanged\"", page);
+        Assert.Contains("PageScroller.ChangeView(null, PageScroller.VerticalOffset - delta, null);", RepoFile("src/Integra/Pages/UpdatesPage.xaml.cs"));
     }
 
     [Fact]
@@ -47,17 +56,18 @@ public class ScrollBarSpaceTests
     {
         Assert.Contains("Padding=\"12,2,20,12\"", RepoFile("src/Integra/Pages/AppsPage.xaml"));
         var code = RepoFile("src/Integra/Pages/AppsPage.xaml.cs");
-        Assert.Contains("new ScrollViewer { Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0) }", code);
+        Assert.Contains("Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0),", code);
+        Assert.Contains("Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),", code);
         Assert.Contains("MaxHeight = 320, MinHeight = 60, Padding = new Thickness(0, 0, 16, 0) }", code);
-        Assert.Contains("TextWrapping = TextWrapping.Wrap,\r\n                    });".Replace("\r\n", Environment.NewLine), code.Replace("\r\n", Environment.NewLine));
+        Assert.Contains("TextWrapping = TextWrapping.Wrap,\n                    });", code);
     }
 
     [Fact]
-    public void Settings_and_app_details_already_keep_their_content_inside_a_wide_right_margin()
+    public void Settings_and_app_details_fill_the_window_keep_their_column_and_take_the_wheel_over_empty_space()
     {
-        Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\">\r\n        <StackPanel Spacing=\"22\" Padding=\"32,24,32,32\"".Replace("\r\n", "\n"),
-            RepoFile("src/Integra/Pages/SettingsPage.xaml").Replace("\r\n", "\n"));
-        Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\">\n                <StackPanel Spacing=\"0\" Padding=\"36,32,36,28\"",
-            RepoFile("src/Integra/Pages/AppsPage.xaml").Replace("\r\n", "\n"));
+        Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\" Background=\"Transparent\">\n        <StackPanel Spacing=\"22\" Padding=\"32,24,32,32\" MaxWidth=\"640\" HorizontalAlignment=\"Left\">",
+            RepoFile("src/Integra/Pages/SettingsPage.xaml"));
+        Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\" Background=\"Transparent\">\n                <StackPanel Spacing=\"0\" Padding=\"36,32,36,28\" MaxWidth=\"900\"",
+            RepoFile("src/Integra/Pages/AppsPage.xaml"));
     }
 }

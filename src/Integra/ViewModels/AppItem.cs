@@ -220,10 +220,38 @@ public sealed class AppItem : INotifyPropertyChanged
 
     // ----- derived values the XAML binds to -----
 
+    /// <summary>Integra can install a newer version: its usual updates, or winget's for an app that updates itself but hasn't yet.</summary>
     public bool UpdateAvailable =>
-        _record is not null && _latest is not null && !Entry.SelfUpdates
+        Entry.SelfUpdates ? SelfState == SelfUpdateState.UpdateAvailable
+        : _record is not null && _latest is not null
         && !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
         && VersionUtil.IsNewer(_latest.Version, _record.Version);
+
+    private string? _stagedVersion;
+    /// <summary>For an app that updates itself: the version it has downloaded but isn't running yet (SelfUpdatingApps.FindStaged).</summary>
+    public string? StagedVersion { get => _stagedVersion; set { if (_stagedVersion == value) return; _stagedVersion = value; Changed(); } }
+
+    /// <summary>Where an app that updates itself stands; None for every other app and for tools such as Vencord.</summary>
+    public SelfUpdateState SelfState => Entry.SelfUpdates && _record is not null && _record.Kind != InstallKind.Tool
+        ? SelfUpdatingApps.Decide(_record.Version, _latest?.Version, _stagedVersion, Entry.HasWinget)
+        : SelfUpdateState.None;
+    public bool UpdateReady => SelfState == SelfUpdateState.UpdateReady;
+    public bool UpdatesItselfSoon => SelfState == SelfUpdateState.WillUpdateItself;
+    /// <summary>Listed on the Updates page: Integra can update it, the app has downloaded its own update, or it will update itself.</summary>
+    public bool HasWaitingUpdate => UpdateAvailable || UpdateReady || UpdatesItselfSoon;
+    /// <summary>Integra can close and reopen the app to finish its downloaded update (Discord, through Update.exe).</summary>
+    public bool CanRestartToFinish => UpdateReady && Entry.PendingUpdate == SelfUpdatingApps.AppFolders && Entry.LaunchPath.Length > 0;
+
+    public string SelfUpdateNote => SelfState switch
+    {
+        SelfUpdateState.UpdateReady => CanRestartToFinish
+            ? $"Update ready: restart {Name} to finish. It has downloaded v{_stagedVersion}."
+            : $"Update ready: restart {Name} to finish. It has downloaded v{_stagedVersion}; use {Name}'s own relaunch option, or close every {Name} window and open it again.",
+        SelfUpdateState.UpdateAvailable => $"Update available: {Name} updates itself but hasn't downloaded v{VersionUtil.Clean(_latest!.Version)} yet. Update installs it now with winget.",
+        SelfUpdateState.WillUpdateItself => $"{Name} will update itself to v{VersionUtil.Clean(_latest!.Version)}. Open it to let it update.",
+        _ => "",
+    };
+    public bool HasSelfUpdateNote => SelfUpdateNote.Length > 0;
 
     /// <summary>True when installing this app shows no setup window: winget, packages, zips, tools, and setup programs with known silent switches.</summary>
     public bool InstallsSilently =>
@@ -242,14 +270,14 @@ public sealed class AppItem : INotifyPropertyChanged
         _busy ? AppStatus.Working :
         _actionError is not null ? AppStatus.Error :
         _record is null ? AppStatus.NotInstalled :
-        UpdateAvailable && !_isKept ? AppStatus.UpdateAvailable :
+        HasWaitingUpdate && !_isKept ? AppStatus.UpdateAvailable :
         _needsRepair ? AppStatus.NeedsRepair : AppStatus.Installed;
 
     public string StatusText => Status switch
     {
         AppStatus.NotInstalled => "Not installed",
         AppStatus.Installed => _isKept ? "Kept on this version" : "Installed",
-        AppStatus.UpdateAvailable => "Update available",
+        AppStatus.UpdateAvailable => UpdateReady ? "Update ready" : "Update available",
         AppStatus.NeedsRepair => "Needs repair",
         AppStatus.Working => "Working…",
         _ => "Error",
@@ -307,20 +335,26 @@ public sealed class AppItem : INotifyPropertyChanged
         _record is { Kind: InstallKind.Portable } && (_record.Path is null || !File.Exists(_record.Path));
 
     /// <summary>Install, Update or (for a tool) Repair button in the detail panel.</summary>
-    public string PrimaryText => UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
-        : _record.Kind == InstallKind.Tool ? "Repair" : "Up to date";
-    public bool CanPrimary => !_busy && (UpdateAvailable || _record is { Kind: InstallKind.Tool } ||
-        (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
+    public string PrimaryText => CanRestartToFinish ? $"Restart {Name}" : UpdateReady || UpdatesItselfSoon ? $"Open {Name}"
+        : UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
+        : _record.Kind == InstallKind.Tool ? "Repair" : SelfState == SelfUpdateState.Unknown ? "Updates itself" : "Up to date";
+    public bool CanPrimary => !_busy && (UpdateAvailable || CanRestartToFinish || (UpdateReady || UpdatesItselfSoon) && CanOpen ||
+        _record is { Kind: InstallKind.Tool } || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
+    /// <summary>The first button on an Updates page row.</summary>
+    public string UpdateButtonText => CanRestartToFinish ? "Restart" : UpdateReady || UpdatesItselfSoon ? "Open" : "Update";
+    public bool CanKeepFromUpdates => CanPrimary && CanKeep;
 
     public string RepairNote => $"{Entry.Tool?.RequiresProgram} updated itself and removed {Name}. Repair puts it back; " +
         $"{Entry.Tool?.RequiresProgram} closes and reopens while it does.";
 
     /// <summary>The single button on a list row: Install, Update, or Open.</summary>
-    public string ListActionText => _record is null ? (Entry.IsWebOnly ? "Get" : "Install") : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
-    public bool ListActionEnabled => !_busy && (_record is null ? (Entry.IsWebOnly || _check != CheckState.NoRelease) : UpdateAvailable || CanOpen || _record.Kind == InstallKind.Tool);
+    public string ListActionText => _record is null ? (Entry.IsWebOnly ? "Get" : "Install") : CanRestartToFinish ? "Restart" : UpdateAvailable ? "Update" : _record.Kind == InstallKind.Tool ? "Repair" : "Open";
+    public bool ListActionEnabled => !_busy && (_record is null ? (Entry.IsWebOnly || _check != CheckState.NoRelease) : UpdateAvailable || CanRestartToFinish || CanOpen || _record.Kind == InstallKind.Tool);
     public string ListActionAutomationName => $"{ListActionText} {Name}";
 
-    public string UpdateSummary => _record is null || _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
+    public string UpdateSummary => _record is null ? ""
+        : UpdateReady ? $"v{_stagedVersion} downloaded, waiting for {Name} to restart"   // Windows may already list it as installed
+        : _latest is null ? "" : $"{InstalledVersionText}  →  {_latest.Tag}";
 
     // ----- plumbing -----
 

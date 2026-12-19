@@ -2,6 +2,7 @@ using Integra.Services;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
@@ -16,6 +17,14 @@ public sealed partial class UpdatesPage : Page
     public UpdatesPage()
     {
         InitializeComponent();
+    }
+
+    /// <summary>The wheel over the header, or anywhere the scroll area didn't take it, scrolls the page.</summary>
+    private void Page_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var delta = e.GetCurrentPoint(PageScroller).Properties.MouseWheelDelta;
+        PageScroller.ChangeView(null, PageScroller.VerticalOffset - delta, null);
+        e.Handled = true;
     }
 
     private async void CheckNow_Click(object sender, RoutedEventArgs e) => await Suite.CheckEverythingNowAsync();
@@ -35,8 +44,10 @@ public sealed partial class UpdatesPage : Page
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is AppItem item)
-            await Suite.InstallOrUpdateAsync(item);
+        if ((sender as FrameworkElement)?.DataContext is not AppItem item) return;
+        if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+        else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
+        else await Suite.InstallOrUpdateAsync(item);
     }
 
     private void Defer_Click(object sender, RoutedEventArgs e)

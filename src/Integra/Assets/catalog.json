@@ -124,6 +124,7 @@
     "wingetId": "Google.Chrome",
     "homepage": "https://www.google.com/chrome/",
     "selfUpdates": true,
+    "pendingUpdate": "newExe",
     "detect": {
       "displayName": "Google Chrome",
       "publisher": "Google",
@@ -168,6 +169,7 @@
     "wingetId": "Discord.Discord",
     "homepage": "https://discord.com/download",
     "selfUpdates": true,
+    "pendingUpdate": "appFolders",
     "launchPath": "%LOCALAPPDATA%\\Discord\\Update.exe",
     "launchArgs": "--processStart Discord.exe",
     "detect": {
