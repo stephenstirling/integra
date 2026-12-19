@@ -125,7 +125,7 @@ public class WingetSearchTests
         var output =
             "Found 7-Zip [7zip.7zip]\n" +
             "Version: 24.09\n" +
-            "Publisher: Igor Pavlov\n" +
+            "Publisher: Example Publisher\n" +
             "Publisher Url: https://www.7-zip.org/\n" +
             "Homepage: https://www.7-zip.org/\n" +
             "License: LGPL-2.1-or-later\n";
@@ -133,7 +133,7 @@ public class WingetSearchTests
         var info = Winget.ParseShow(output, "7zip.7zip")!;
 
         Assert.Equal("7-Zip", info.Name);
-        Assert.Equal("Igor Pavlov", info.Publisher);
+        Assert.Equal("Example Publisher", info.Publisher);
         Assert.Equal("https://www.7-zip.org/", info.Homepage);
         Assert.Equal("LGPL-2.1-or-later", info.License);
     }
@@ -148,7 +148,7 @@ public class WingetSearchTests
 
 public class CustomAppsTests
 {
-    private static readonly CustomApp SevenZip = new() { WingetId = "7zip.7zip", Name = "7-Zip", Publisher = "Igor Pavlov" };
+    private static readonly CustomApp SevenZip = new() { WingetId = "7zip.7zip", Name = "7-Zip", Publisher = "Example Publisher" };
 
     [Fact]
     public void An_added_app_is_a_third_party_winget_app_found_by_its_name()
