@@ -19,7 +19,17 @@ public class ScrollBarSpaceTests
         var page = RepoFile("src/Integra/Pages/UpdatesPage.xaml");
         Assert.Contains("<Grid Padding=\"32,24,32,16\"", page);   // the 20px strip fits inside the page's right margin
         Assert.Contains("<ScrollViewer Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\" Margin=\"0,0,-20,0\" Padding=\"0,0,20,0\">", page);
-        Assert.Contains("MaxHeight=\"420\" Padding=\"0,0,16,0\"", page);   // Recent activity scrolls on its own
+    }
+
+    [Fact]
+    public void The_updates_page_has_one_scroll_bar_and_its_lists_scroll_with_the_page()
+    {
+        var page = RepoFile("src/Integra/Pages/UpdatesPage.xaml");
+        Assert.Single(Regex.Matches(page, "<ScrollViewer "));
+        Assert.Equal(Regex.Matches(page, "<ListView ").Count,
+            Regex.Matches(page, "ScrollViewer.VerticalScrollMode=\"Disabled\" ScrollViewer.VerticalScrollBarVisibility=\"Disabled\"").Count);
+        Assert.DoesNotContain("MaxHeight=\"420\"", page);   // Recent activity no longer scrolls by itself
+        Assert.Contains("Content=\"Show more\" Click=\"ShowMoreActivity_Click\"", page);
     }
 
     [Fact]

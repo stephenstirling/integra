@@ -98,6 +98,11 @@ public sealed class ActivityLog
         _entries = _entries.OrderByDescending(e => e.When).Take(MaxEntries).ToList();
     }
 
+    public int Count
+    {
+        get { lock (_gate) return _entries.Count; }
+    }
+
     public IReadOnlyList<ActivityEntry> Recent(int count)
     {
         lock (_gate) return _entries.Take(count).ToList();

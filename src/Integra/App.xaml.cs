@@ -172,7 +172,7 @@ public partial class App : Application
         var items = new List<TrayMenuItem> { new("Open Integra", ShowWindow) };
         items.Add(new TrayMenuItem("", null));
         items.Add(new TrayMenuItem(Suite.IsChecking ? "Checking for updates…" : "Check for updates now",
-            () => _ = Suite.CheckNowAsync(), Enabled: !Suite.IsChecking));
+            () => _ = Suite.CheckEverythingNowAsync(), Enabled: !Suite.IsChecking));
         items.Add(new TrayMenuItem(updates switch { 0 => "No updates waiting", 1 => "Install 1 update", _ => $"Install {updates} updates" },
             () => _ = Suite.UpdateAllAsync(), Enabled: updates > 0));
         foreach (var item in repairs)

@@ -203,18 +203,60 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>The newest activity entries, for the Updates page.</summary>
     public ObservableCollection<ActivityItem> ActivityItems { get; } = new();
     public bool HasActivity => ActivityItems.Count > 0;
-    public const int ActivityShown = 50;
+
+    /// <summary>Recent activity shows this many entries at first; each Show more adds as many again.</summary>
+    public const int ActivityPage = 20;
+    private int _activityShown = ActivityPage;
+    public bool CanShowMoreActivity => Activity.Count > ActivityItems.Count;
+
+    public void ShowMoreActivity()
+    {
+        _activityShown += ActivityPage;
+        RebuildActivity();
+    }
 
     private void RebuildActivity()
     {
-        var recent = Activity.Recent(ActivityShown);
-        if (recent.SequenceEqual(ActivityItems.Select(a => a.Entry))) return;
+        var recent = Activity.Recent(_activityShown);
+        if (recent.SequenceEqual(ActivityItems.Select(a => a.Entry))) { Notify(); return; }
         ActivityItems.Clear();
         foreach (var entry in recent) ActivityItems.Add(new ActivityItem(entry));
         Notify();
     }
 
-    public void ClearActivity() => Activity.Clear();
+    public void ClearActivity()
+    {
+        _activityShown = ActivityPage;
+        Activity.Clear();
+    }
+
+    private IntegraUpdate? _selfUpdate;
+    private bool _installingSelf;
+
+    /// <summary>A newer Integra, found by the main window's self-update check; shown as a row on the Updates page.</summary>
+    public IntegraUpdate? SelfUpdate { get => _selfUpdate; set { _selfUpdate = value; Notify(); } }
+    public bool HasSelfUpdate => _selfUpdate is not null;
+    public bool CanInstallSelfUpdate => _selfUpdate is not null && !_installingSelf;
+    public string SelfUpdateTitle => _selfUpdate is null ? "" : $"{AppInfo.Name} {_selfUpdate.Release.Version}";
+    public string SelfUpdateSummary => _selfUpdate is null ? "" : $"You have {AppInfo.Version}. Integra closes, installs the update and opens again.";
+    public string SelfReleaseNotes => _selfUpdate?.Release.Body ?? "";
+    public Uri? SelfReleaseUri => Uri.TryCreate(_selfUpdate?.Release.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+
+    /// <summary>Set by the main window: its self-update check, and its install (download, same-signer check, installer).</summary>
+    public Func<Task>? CheckSelf { get; set; }
+    public Func<Task>? InstallSelf { get; set; }
+
+    /// <summary>Check now: the apps and Integra itself.</summary>
+    public Task CheckEverythingNowAsync() => Task.WhenAll(CheckNowAsync(), CheckSelf?.Invoke() ?? Task.CompletedTask);
+
+    public async Task InstallSelfUpdateAsync()
+    {
+        if (InstallSelf is null || !CanInstallSelfUpdate) return;
+        _installingSelf = true;
+        Notify();
+        try { await InstallSelf(); }
+        finally { _installingSelf = false; Notify(); }
+    }
     public bool HasSuppressedUpdates => SuppressedUpdates.Count > 0;
     public bool HasHistory => HistoryItems.Count > 0;
 
@@ -226,7 +268,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     /// <summary>True while any install, update or rollback is running; Integra must not restart itself then.</summary>
     public bool IsBusy => _updatingAll || _gate.CurrentCount == 0 || Apps.Any(a => a.IsBusy);
     public bool HasUpdates => Updatable.Count > 0;
-    public bool NoUpdates => Updatable.Count == 0 && SuppressedUpdates.Count == 0 && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
+    public bool NoUpdates => Updatable.Count == 0 && SuppressedUpdates.Count == 0 && _selfUpdate is null && _settings.Current.LastCheckedUtc is not null && !Apps.Any(a => a.Check == CheckState.Failed);
     public bool CanUpdateAll => !_updatingAll && Updatable.Count > 0 && !Updatable.Any(a => a.IsBusy);
     public string UpdateAllText => _updatingAll ? "Updating…" : Updatable.Count > 1 ? $"Update all ({Updatable.Count})" : "Update all";
     public string? CheckMessage => _checkMessage;

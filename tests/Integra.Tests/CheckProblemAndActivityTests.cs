@@ -148,6 +148,21 @@ public class ActivityLogTests : IDisposable
     }
 
     [Fact]
+    public void The_count_covers_every_kept_entry_so_show_more_knows_when_to_stop()
+    {
+        var log = new ActivityLog(_file);
+        for (var i = 0; i < 45; i++)
+            log.Add(new ActivityEntry { AppId = "a" + i, AppName = "A", Kind = ActivityKind.Installed });
+
+        Assert.Equal(45, log.Count);
+        Assert.Equal(20, log.Recent(20).Count);   // first page
+        Assert.Equal(40, log.Recent(40).Count);   // after one Show more
+        Assert.Equal(45, log.Recent(60).Count);   // after two: everything, so the button hides
+        log.Clear();
+        Assert.Equal(0, log.Count);
+    }
+
+    [Fact]
     public void The_log_keeps_only_the_newest_entries()
     {
         var log = new ActivityLog(_file);

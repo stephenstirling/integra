@@ -117,6 +117,8 @@ public sealed partial class MainWindow : Window
     private async Task StartAsync()
     {
         StartupDiagnostics.Write("Main window startup tasks beginning.");
+        App.Suite.CheckSelf = () => _selfUpdating ? Task.CompletedTask : CheckSelfUpdateAsync();
+        App.Suite.InstallSelf = () => ApplySelfUpdateAsync(automatic: false);
         try
         {
             await App.Suite.InitializeAsync(DispatcherQueue);
@@ -169,6 +171,10 @@ public sealed partial class MainWindow : Window
             _availableSelfUpdate = await _selfUpdate.CheckAsync();
             _consecutiveCheckFailures = 0;
             App.Suite.SelfCheckError = null;
+            App.Suite.SelfUpdate = _availableSelfUpdate;
+            StartupDiagnostics.Write(_availableSelfUpdate is { } found
+                ? $"Self-update check: Integra {found.Release.Version} is available (running {AppInfo.Version})."
+                : $"Self-update check: no release newer than {AppInfo.Version}. Next check after {_nextSelfCheck.ToLocalTime():g}.");
             if (_availableSelfUpdate is null)
             {
                 if (!_selfUpdating) SelfUpdateInfoBar.IsOpen = false;
@@ -188,11 +194,12 @@ public sealed partial class MainWindow : Window
             // Network, DNS and GitHub-limit problems go in the shared "can't check" banner, said at once, retried soon.
             App.Suite.SelfCheckError = ex;
             if (App.Suite.RetryChecksAt is { } retry) _nextSelfCheck = retry;
+            StartupDiagnostics.Write($"Self-update check failed: {ex.Message} Next try after {_nextSelfCheck.ToLocalTime():g}.");
         }
         catch (Exception ex)
         {
             _consecutiveCheckFailures++;
-            System.Diagnostics.Debug.WriteLine($"Integra self-update check failed: {ex.Message}");
+            StartupDiagnostics.Write($"Self-update check failed ({ex.GetType().Name}): {ex.Message}");
 
             // A missing asset or digest won't fix itself and says what is wrong; a network blip is only worth showing if it persists.
             if (ex is UserFacingException || _consecutiveCheckFailures >= CheckFailuresBeforeWarning)
@@ -287,6 +294,7 @@ public sealed partial class MainWindow : Window
         }
 
         _selfUpdating = true;
+        StartupDiagnostics.Write($"Self-update: installing Integra {update.Release.Version} ({(automatic ? "automatic" : "chosen by the user")}).");
         try
         {
             SelfUpdateInfoBar.Message = "Downloading and verifying the installer…";
@@ -308,6 +316,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _selfUpdating = false;
+            StartupDiagnostics.Write($"Self-update of Integra {update.Release.Version} failed ({ex.GetType().Name}): {ex.Message}");
             if (automatic) _backoff.RecordFailure(update.Release.Version, DateTimeOffset.UtcNow);
             var reason = ex is UserFacingException ? ex.Message : "The installer couldn't be downloaded or started. Integra is still running.";
             ShowError("Integra couldn't update",
