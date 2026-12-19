@@ -57,7 +57,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public ObservableCollection<AppItem> UnreleasedApps { get; } = new();
     public bool HasUnreleased => UnreleasedApps.Count > 0;
 
-    /// <summary>Apps released from Stephen Stirling's own GitHub repositories, which carry the nightly release workflow.</summary>
+    /// <summary>Apps released from Stephen Stirling's own GitHub repositories, which carry the release-now workflow.</summary>
     private static bool OwnsRepository(CatalogEntry entry) =>
         !entry.IsThirdParty && entry.Owner.Equals("stephenstirling", StringComparison.OrdinalIgnoreCase) && entry.Repo.Length > 0;
 
@@ -80,6 +80,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
         item.IsReleasing = true;
         try
         {
+            if (!await GitHubReleaseClient.CanReleaseAsync(item.Entry))
+            {
+                item.Unreleased = null;   // the token changed or lost its rights: hide the row, start nothing
+                return;
+            }
             var result = await GitHubReleaseClient.StartReleaseAsync(item.Entry);
             if (result == GitHubReleaseClient.ReleaseStart.Started)
             {
@@ -95,9 +100,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 GitHubReleaseClient.ReleaseStart.NeedsToken =>
                     "Opened the release page: click Run workflow there. To start it from Integra, save a GitHub token with \"Actions: Read and write\" in Settings.",
                 GitHubReleaseClient.ReleaseStart.NoPermission =>
-                    "Opened the release page: click Run workflow there. The saved token can't start it; give it \"Actions: Read and write\" on this repository (or the app doesn't have the nightly release workflow yet).",
+                    "Opened the release page: click Run workflow there. The saved token can't start it; give it \"Actions: Read and write\" on this repository (or the app doesn't have the release workflow yet).",
                 GitHubReleaseClient.ReleaseStart.NoWorkflow =>
-                    "Opened the release page: this app's release workflow can't be started by hand.",
+                    "Opened the release page: this app's release workflow can't be started from Integra. If GitHub shows it as disabled, enable it there first.",
                 _ => "Couldn't reach GitHub, so the release page was opened instead: click Run workflow there.",
             };
         }
@@ -518,8 +523,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                     _checkErrors.Remove(item.Id);
-                    if (release is not null && OwnsRepository(item.Entry))
-                        item.Unreleased = await GitHubReleaseClient.GetUnreleasedCountAsync(item.Entry, release.Tag);
+                    // Merged-not-released and Release now are for the repository's owner only: anyone without a token
+                    // that may push there never sees them (the repositories are public, so the count alone isn't enough).
+                    item.Unreleased = release is not null && OwnsRepository(item.Entry) && await GitHubReleaseClient.CanReleaseAsync(item.Entry)
+                        ? await GitHubReleaseClient.GetUnreleasedCountAsync(item.Entry, release.Tag)
+                        : null;
                 }
                 catch (Exception ex)
                 {

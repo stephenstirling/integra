@@ -58,6 +58,14 @@ public class GitHubAccessTests : IDisposable
         Assert.False(File.Exists(AppPaths.TokenFile));
     }
 
+    [Fact]
+    public void Without_a_token_release_now_is_never_offered()
+    {
+        // No token: CanReleaseAsync answers before any network request, so the section stays hidden for everyone else.
+        Assert.False(GitHubAccess.HasToken);
+        Assert.False(GitHubReleaseClient.CanReleaseAsync(Entry()).GetAwaiter().GetResult());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("two words")]
