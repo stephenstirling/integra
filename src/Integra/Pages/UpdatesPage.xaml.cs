@@ -1,6 +1,9 @@
+using Integra.Services;
 using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Integra.Pages;
@@ -8,13 +11,18 @@ namespace Integra.Pages;
 public sealed partial class UpdatesPage : Page
 {
     public SuiteManager Suite => App.Suite;
+    public ImageSource IntegraIcon { get; } = new BitmapImage(new Uri(Path.Combine(AppPaths.AssetsDir, "integra.ico")));
 
     public UpdatesPage()
     {
         InitializeComponent();
     }
 
-    private async void CheckNow_Click(object sender, RoutedEventArgs e) => await Suite.CheckNowAsync();
+    private async void CheckNow_Click(object sender, RoutedEventArgs e) => await Suite.CheckEverythingNowAsync();
+
+    private async void UpdateIntegra_Click(object sender, RoutedEventArgs e) => await Suite.InstallSelfUpdateAsync();
+
+    private void ShowMoreActivity_Click(object sender, RoutedEventArgs e) => Suite.ShowMoreActivity();
 
     private async void UpdateAll_Click(object sender, RoutedEventArgs e) => await Suite.UpdateAllAsync();
 

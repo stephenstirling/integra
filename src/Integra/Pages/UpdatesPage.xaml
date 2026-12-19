@@ -69,11 +69,27 @@
             </StackPanel>
         </StackPanel>
 
-        <!-- The scroll bar gets its own strip in the page's right margin, so nothing sits under it, shown or not. -->
+        <!-- The page's only scroll bar, in its own strip in the page's right margin, so nothing sits under it, shown or not.
+             The lists inside never scroll by themselves: they are as tall as their rows and scroll with the page. -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-20,0" Padding="0,0,20,0">
             <StackPanel Spacing="14">
+                <!-- Integra's own update, found by its self-update check (at start, once a day, and on Check now). -->
+                <Grid ColumnSpacing="14" Padding="16,10,12,10" Visibility="{x:Bind Suite.HasSelfUpdate, Mode=OneWay}"
+                      AutomationProperties.Name="Integra update"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <Image Source="{x:Bind IntegraIcon}" Width="40" Height="40" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                        <TextBlock Text="{x:Bind Suite.SelfUpdateTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind Suite.SelfUpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <HyperlinkButton NavigateUri="{x:Bind Suite.SelfReleaseUri, Mode=OneWay}" Content="View release on GitHub"
+                                         Padding="0" HorizontalAlignment="Left" />
+                        <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind Suite.SelfReleaseNotes, Mode=OneWay}" TextWrapping="Wrap"
+                                       MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Update" MinWidth="84" VerticalAlignment="Center"
+                            IsEnabled="{x:Bind Suite.CanInstallSelfUpdate, Mode=OneWay}" Click="UpdateIntegra_Click" />
+                </Grid>
                 <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"
-                          ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
+                          ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                           SelectionMode="None" AutomationProperties.Name="Apps with updates" />
                 <TextBlock Text="Everything is up to date." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" />
@@ -83,7 +99,7 @@
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView ItemsSource="{x:Bind Suite.UnreleasedApps}" SelectionMode="None"
-                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                               AutomationProperties.Name="Merged changes not released yet">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AppItem">
@@ -109,7 +125,7 @@
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasSuppressedUpdates, Mode=OneWay}">
                     <TextBlock Text="Updates set aside" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <ListView ItemsSource="{x:Bind Suite.SuppressedUpdates}" SelectionMode="None"
-                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                               AutomationProperties.Name="Updates set aside">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AppItem">
@@ -138,8 +154,8 @@
                     <TextBlock Text="What Integra installed, updated, repaired or removed, including automatic updates and why any failed, and apps that updated themselves."
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ListView ItemsSource="{x:Bind Suite.ActivityItems}" SelectionMode="None" MaxHeight="420" Padding="0,0,16,0"
-                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
+                    <ListView ItemsSource="{x:Bind Suite.ActivityItems}" SelectionMode="None"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                               AutomationProperties.Name="Recent activity">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:ActivityItem">
@@ -159,6 +175,8 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+                    <Button Content="Show more" Click="ShowMoreActivity_Click" Margin="4,0,0,0"
+                            Visibility="{x:Bind Suite.CanShowMoreActivity, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasHistory, Mode=OneWay}">
                     <TextBlock Text="Installation history" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -166,7 +184,7 @@
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView ItemsSource="{x:Bind Suite.HistoryItems}" SelectionMode="None"
-                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                               AutomationProperties.Name="Installation history">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:VersionHistoryItem">
