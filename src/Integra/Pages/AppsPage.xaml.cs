@@ -224,7 +224,7 @@ public sealed partial class AppsPage : Page
         {
             XamlRoot = XamlRoot,
             Title = "Install several apps",
-            Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
+            Content = new ScrollViewer { Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0) },   // room for the scroll bar
             PrimaryButtonText = "Install selected",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
@@ -272,7 +272,7 @@ public sealed partial class AppsPage : Page
         var searchButton = new Button { Content = "Search", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         var busy = new ProgressRing { IsActive = false, Width = 20, Height = 20 };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
-        var results = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 320, MinHeight = 60 };
+        var results = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 320, MinHeight = 60, Padding = new Thickness(0, 0, 16, 0) };
         var row = new Grid { ColumnSpacing = 8 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -323,7 +323,11 @@ public sealed partial class AppsPage : Page
                 foreach (var h in hits)
                 {
                     var already = Suite.Apps.Any(a => a.Entry.WingetId.Equals(h.Id, StringComparison.OrdinalIgnoreCase));
-                    results.Items.Add($"{h.Name}   ·   {h.Id}   ·   {h.Version}{(already ? "   (already listed)" : "")}");
+                    results.Items.Add(new TextBlock
+                    {
+                        Text = $"{h.Name}   ·   {h.Id}   ·   {h.Version}{(already ? "   (already listed)" : "")}",
+                        TextWrapping = TextWrapping.Wrap,
+                    });
                 }
                 status.Text = hits.Count == 0
                     ? (await Winget.IsAvailableAsync(CancellationToken.None)

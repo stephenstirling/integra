@@ -253,7 +253,7 @@
                           SelectionMode="Single"
                           ItemContainerStyle="{StaticResource CompactAppListItemStyle}"
                           SelectionChanged="AppList_SelectionChanged"
-                          Padding="12,2,12,12"
+                          Padding="12,2,20,12"
                           AutomationProperties.Name="Apps" />
                 <TextBlock x:Name="EmptyResults" Text="No apps match your search."
                            Visibility="Collapsed"

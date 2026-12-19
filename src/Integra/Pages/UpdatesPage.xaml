@@ -7,20 +7,25 @@
     xmlns:pages="using:Integra.Pages">
 
     <Page.Resources>
+        <!-- Rows fill the list's width, so long text wraps instead of running under the buttons. -->
+        <Style x:Key="UpdatesListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
         <DataTemplate x:Key="UpdateRowTemplate" x:DataType="vm:AppItem">
             <Grid ColumnSpacing="14" Padding="4,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <Image Source="{x:Bind ListIcon}" Width="40" Height="40" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
-                    <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="View release on GitHub"
                                      Padding="0" HorizontalAlignment="Left" />
                     <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind ReleaseNotesText, Mode=OneWay}" TextWrapping="Wrap"
                                    MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    Visibility="{x:Bind HasReleaseNotes, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                    <TextBlock Text="{x:Bind BusyLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                Visibility="{x:Bind IsBusy, Mode=OneWay}" />
                     <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ProgressPercent, Mode=OneWay}"
                                  IsIndeterminate="{x:Bind ProgressIndeterminate, Mode=OneWay}"
@@ -64,9 +69,11 @@
             </StackPanel>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <!-- The scroll bar gets its own strip in the page's right margin, so nothing sits under it, shown or not. -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-20,0" Padding="0,0,20,0">
             <StackPanel Spacing="14">
                 <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"
+                          ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
                           SelectionMode="None" AutomationProperties.Name="Apps with updates" />
                 <TextBlock Text="Everything is up to date." Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" />
@@ -76,6 +83,7 @@
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView ItemsSource="{x:Bind Suite.UnreleasedApps}" SelectionMode="None"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
                               AutomationProperties.Name="Merged changes not released yet">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AppItem">
@@ -86,7 +94,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="{x:Bind UnreleasedText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                        <TextBlock Text="{x:Bind UnreleasedText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Text="{x:Bind ReleaseNote, Mode=OneWay}" Visibility="{x:Bind HasReleaseNote, Mode=OneWay}"
                                                    Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
@@ -101,6 +109,7 @@
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasSuppressedUpdates, Mode=OneWay}">
                     <TextBlock Text="Updates set aside" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <ListView ItemsSource="{x:Bind Suite.SuppressedUpdates}" SelectionMode="None"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
                               AutomationProperties.Name="Updates set aside">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:AppItem">
@@ -111,7 +120,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="{x:Bind SuppressionLabel, Mode=OneWay}"
+                                        <TextBlock Text="{x:Bind SuppressionLabel, Mode=OneWay}" TextWrapping="Wrap"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
@@ -129,7 +138,8 @@
                     <TextBlock Text="What Integra installed, updated, repaired or removed, including automatic updates and why any failed, and apps that updated themselves."
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ListView ItemsSource="{x:Bind Suite.ActivityItems}" SelectionMode="None" MaxHeight="420"
+                    <ListView ItemsSource="{x:Bind Suite.ActivityItems}" SelectionMode="None" MaxHeight="420" Padding="0,0,16,0"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
                               AutomationProperties.Name="Recent activity">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:ActivityItem">
@@ -141,7 +151,7 @@
                                     <TextBlock Text="{x:Bind WhenText}" Style="{StaticResource CaptionTextBlockStyle}"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
                                     <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock Text="{x:Bind Headline}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind Headline}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
                                         <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{x:Bind DescriptionBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     </StackPanel>
@@ -156,6 +166,7 @@
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView ItemsSource="{x:Bind Suite.HistoryItems}" SelectionMode="None"
+                              ItemContainerStyle="{StaticResource UpdatesListItemStyle}"
                               AutomationProperties.Name="Installation history">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:VersionHistoryItem">
@@ -166,7 +177,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                        <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{x:Bind ActionText}" Click="Rollback_Click"
