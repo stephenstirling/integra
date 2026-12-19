@@ -11,15 +11,15 @@ unchanged, and never to suggest approval. Third-party apps are always labelled "
 - Anyone can add a logo for their own PC in `%LOCALAPPDATA%\Integra\Icons`.
 - An owner who wants a logo removed can open an issue or email the author; it will be removed promptly.
 
-## Logos in this repository (private use)
+## Logos in this repository
 
 `src/Integra/Assets/Apps/brand/` holds logo images for the third-party apps: official images supplied by the
 repository owner for ArtCraft, Battle.net, Chrome, Discord, Epic Games, NVIDIA, Steam, VLC and Vencord (cropped square, background
 removed where needed).
 
-**This repository is private on purpose.** Their owners' brand rules were not verified (see below), so do not make the
-repository public, and do not share a built Integra installer or release publicly while these files are in it. To
-publish, delete everything in `Assets/Apps/brand/` except the README (Integra then shows its neutral icon).
+This repository and Integra's releases are public, and these logos are included in them. Their owners' brand rules
+have not all been verified (see below). To leave a logo out, delete its file from `Assets/Apps/brand/` (Integra then
+shows its neutral icon); an owner who asks will have theirs removed promptly.
 
 ## Brand rules checked so far
 

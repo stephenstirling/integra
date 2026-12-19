@@ -2,7 +2,7 @@ using Integra.Models;
 
 namespace Integra.Services;
 
-/// <summary>Checks and stages updates for Integra itself using its GitHub Releases (the repository is private, so a saved GitHub token is required).</summary>
+/// <summary>Checks and stages updates for Integra itself using its GitHub Releases (the repository is public, so no GitHub token is needed).</summary>
 public sealed class SelfUpdateService
 {
     private static readonly CatalogEntry Repository = new()
