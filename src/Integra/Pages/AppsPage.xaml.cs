@@ -158,7 +158,8 @@ public sealed partial class AppsPage : Page
         if (ItemOf(sender) is { } item)
         {
             AppList.SelectedItem = item;
-            await Suite.PerformListActionAsync(item);
+            if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+            else await Suite.PerformListActionAsync(item);
         }
     }
 
@@ -254,7 +255,9 @@ public sealed partial class AppsPage : Page
     private async void Primary_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is not { } item) return;
-        if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
+        if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+        else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
+        else if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
         else await Suite.InstallOrUpdateAsync(item);
     }
 

@@ -60,8 +60,13 @@ public sealed class CatalogEntry
     public string DefaultAppName { get; init; } = "";
     /// <summary>A caution shown with the third-party notice before the first install (for example that an app breaks another service's rules).</summary>
     public string Warning { get; init; } = "";
-    /// <summary>True for apps that update themselves (Steam). Integra installs and opens them but never offers an update.</summary>
+    /// <summary>
+    /// True for apps that update themselves (Steam). Integra never updates them automatically; it shows when they are behind,
+    /// when they have downloaded an update that a restart finishes, and offers winget's update by hand.
+    /// </summary>
     public bool SelfUpdates { get; init; }
+    /// <summary>The sign this app leaves when it has downloaded an update it hasn't started yet (SelfUpdatingApps.AppFolders or NewExe); empty when there's no reliable one.</summary>
+    public string PendingUpdate { get; init; } = "";
     /// <summary>
     /// A program that starts the app properly (%VARIABLES% allowed), used by Open instead of the app's own exe. For Discord this is
     /// Update.exe: the exe Integra found sits in a versioned folder that Discord's own updates leave behind.

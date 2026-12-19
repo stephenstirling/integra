@@ -20,6 +20,8 @@
                     <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                     <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind SelfUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasSelfUpdateNote, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                     <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="View release on GitHub"
                                      Padding="0" HorizontalAlignment="Left" />
                     <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind ReleaseNotesText, Mode=OneWay}" TextWrapping="Wrap"
@@ -34,14 +36,14 @@
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
-                    <Button Content="Update" MinWidth="84"
+                    <Button Content="{x:Bind UpdateButtonText, Mode=OneWay}" MinWidth="84"
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
                     <Button Content="Later (7 days)" MinWidth="84"
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
                     <Button Content="Skip version" MinWidth="84"
                             IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
                     <Button Content="Keep this version" MinWidth="84"
-                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Keep_Click"
+                            IsEnabled="{x:Bind CanKeepFromUpdates, Mode=OneWay}" Click="Keep_Click"
                             ToolTipService.ToolTip="{x:Bind KeepTip, Mode=OneWay}" />
                 </StackPanel>
             </Grid>

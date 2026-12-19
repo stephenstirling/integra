@@ -150,6 +150,10 @@
                              IsClosable="False" Title="Installed outside Integra"
                              Message="{x:Bind DetectedNote, Mode=OneWay}" Margin="0,0,0,14" />
 
+                    <InfoBar Severity="Informational" IsOpen="{x:Bind HasSelfUpdateNote, Mode=OneWay}"
+                             IsClosable="False" Title="Updates itself"
+                             Message="{x:Bind SelfUpdateNote, Mode=OneWay}" Margin="0,0,0,14" />
+
                     <InfoBar Severity="Informational" IsOpen="{x:Bind HasKeptNote, Mode=OneWay}"
                              IsClosable="False" Title="Kept on this version"
                              Message="{x:Bind KeptNote, Mode=OneWay}" Margin="0,0,0,14" />

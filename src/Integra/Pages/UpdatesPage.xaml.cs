@@ -44,8 +44,10 @@ public sealed partial class UpdatesPage : Page
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is AppItem item)
-            await Suite.InstallOrUpdateAsync(item);
+        if ((sender as FrameworkElement)?.DataContext is not AppItem item) return;
+        if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+        else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
+        else await Suite.InstallOrUpdateAsync(item);
     }
 
     private void Defer_Click(object sender, RoutedEventArgs e)

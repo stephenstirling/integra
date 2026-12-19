@@ -167,7 +167,7 @@ public partial class App : Application
 
     private IReadOnlyList<TrayMenuItem> TrayMenu()
     {
-        var updates = Suite.Updatable.Count;
+        var updates = Suite.UpdatableByIntegra.Count;
         var repairs = Suite.NeedingRepair;
         var items = new List<TrayMenuItem> { new("Open Integra", ShowWindow) };
         items.Add(new TrayMenuItem("", null));
