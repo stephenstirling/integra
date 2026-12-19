@@ -48,7 +48,11 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Padding="32,24,32,16" RowSpacing="12" MaxWidth="900" HorizontalAlignment="Left"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <!-- The page spans the whole window, like Windows Settings: the scroll area reaches the window's right edge, so its scroll
+         bar sits there, while the content keeps a column of at most 836 pixels (900 with its margins) on the left. The mouse
+         wheel scrolls the page anywhere in it, the header and the empty area included. -->
+    <Grid Padding="0,24,0,0" RowSpacing="12" Background="Transparent" PointerWheelChanged="Page_PointerWheelChanged"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid Margin="32,0,32,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="836" /></Grid.ColumnDefinitions>
         <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="2">
                 <TextBlock Text="Updates" Style="{StaticResource TitleTextBlockStyle}" />
@@ -59,8 +63,10 @@
             <Button Grid.Column="3" Content="{x:Bind Suite.UpdateAllText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAll, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}" Click="UpdateAll_Click" VerticalAlignment="Center" />
         </Grid>
+        </Grid>
 
-        <StackPanel Grid.Row="1" Spacing="8">
+        <Grid Grid.Row="1" Margin="32,0,32,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="836" /></Grid.ColumnDefinitions>
+        <StackPanel Spacing="8">
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Suite.IsChecking, Mode=OneWay}" />
             <StackPanel Spacing="4" Visibility="{x:Bind Suite.HasUpdateBatchMessage, Mode=OneWay}">
                 <TextBlock Text="{x:Bind Suite.UpdateBatchText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
@@ -68,10 +74,12 @@
                              Visibility="{x:Bind Suite.IsUpdatingAll, Mode=OneWay}" />
             </StackPanel>
         </StackPanel>
+        </Grid>
 
-        <!-- The page's only scroll bar, in its own strip in the page's right margin, so nothing sits under it, shown or not.
-             The lists inside never scroll by themselves: they are as tall as their rows and scroll with the page. -->
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-20,0" Padding="0,0,20,0">
+        <!-- The page's only scroll bar, at the window's right edge. The content's 32-pixel right margin keeps it clear of the
+             bar on a narrow window, shown or not. The lists inside never scroll by themselves: they scroll with the page. -->
+        <ScrollViewer x:Name="PageScroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="Transparent">
+            <Grid Margin="32,0,32,16"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="836" /></Grid.ColumnDefinitions>
             <StackPanel Spacing="14">
                 <!-- Integra's own update, found by its self-update check (at start, once a day, and on Check now). -->
                 <Grid ColumnSpacing="14" Padding="16,10,12,10" Visibility="{x:Bind Suite.HasSelfUpdate, Mode=OneWay}"
@@ -206,6 +214,7 @@
                     </ListView>
                 </StackPanel>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

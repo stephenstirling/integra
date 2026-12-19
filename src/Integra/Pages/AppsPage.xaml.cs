@@ -224,7 +224,11 @@ public sealed partial class AppsPage : Page
         {
             XamlRoot = XamlRoot,
             Title = "Install several apps",
-            Content = new ScrollViewer { Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0) },   // room for the scroll bar
+            Content = new ScrollViewer   // room for the scroll bar; the background lets the wheel work over empty space too
+            {
+                Content = panel, MaxHeight = 420, Padding = new Thickness(0, 0, 16, 0),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            },
             PrimaryButtonText = "Install selected",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
