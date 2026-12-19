@@ -1,9 +1,9 @@
 # Logos of third-party apps
 
-Put `<app id>.png` here (for example `vlc.png`, `chrome.png`, `steam.png`, `epic.png`, `discord.png`,
-`vencord.png`, `artcraft.png`) and Integra shows it instead of the neutral icon. Square, at least 96x96.
+A `<app id>.png` here (only `vlc.png` today) is shown instead of the neutral icon. Square, at least 96x96.
 
 Only add a logo whose owner's brand rules allow it. See docs/TRADEMARKS.md. A logo you only want on your own PC goes in
 `%LOCALAPPDATA%\Integra\Icons` instead, which takes priority and is never part of the repository.
 
-The repository and its releases are public, so these files are too. To leave one out, delete it (docs/TRADEMARKS.md).
+The repository and its releases are public, so these files are too. Adding a logo also means adding it to the list in
+tests/Integra.Tests/BrandLogoTests.cs, after checking its owner's rules.
