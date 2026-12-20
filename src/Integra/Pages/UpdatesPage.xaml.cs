@@ -35,6 +35,9 @@ public sealed partial class UpdatesPage : Page
 
     private async void UpdateAll_Click(object sender, RoutedEventArgs e) => await Suite.UpdateAllAsync();
 
+    /// <summary>The only way Integra runs anything as administrator: the person clicks this button.</summary>
+    private async void UpdateAllUsers_Click(object sender, RoutedEventArgs e) => await Suite.UpdateAllUsersAppsAsync();
+
     private void ClearActivity_Click(object sender, RoutedEventArgs e) => Suite.ClearActivity();
 
     private async void ReleaseNow_Click(object sender, RoutedEventArgs e)

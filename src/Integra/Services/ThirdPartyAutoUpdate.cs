@@ -101,7 +101,7 @@ public static class ThirdPartyAutoUpdate
         AutoUpdateDecision.LeaveToApp => $"{name} has already downloaded its update and finishes it the next time it starts. Integra doesn't restart it.",
         AutoUpdateDecision.TryTomorrow => $"The last automatic update failed, so Integra tries again tomorrow. {Reason(failure)}",
         AutoUpdateDecision.Stopped => $"Automatic updates of {name} stopped after {MaxFailures} failed tries. {Reason(failure)} Click Update to try it yourself; a successful update starts them again.",
-        AutoUpdateDecision.NeedsAdministrator => $"{name} is installed for all users, so its update needs an administrator prompt. Integra doesn't update it automatically; click Update to do it yourself.",
+        AutoUpdateDecision.NeedsAdministrator => $"{name} is installed for all users, so its update needs an administrator prompt. Integra doesn't update it automatically; click Update, or Update all-users apps on the Updates page for one prompt for all of them.",
         _ => "",
     };
 

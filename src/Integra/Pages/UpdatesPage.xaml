@@ -77,6 +77,16 @@
                 <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Suite.UpdateBatchPercent, Mode=OneWay}"
                              Visibility="{x:Bind Suite.IsUpdatingAll, Mode=OneWay}" />
             </StackPanel>
+            <!-- Apps installed for all users: one administrator prompt updates all of them, only when the button is clicked. -->
+            <Grid ColumnSpacing="12" Visibility="{x:Bind Suite.HasAllUsersUpdates, Mode=OneWay}"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Suite.AllUsersText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Suite.AllUsersMessage, Mode=OneWay}" Visibility="{x:Bind Suite.HasAllUsersMessage, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="{x:Bind Suite.AllUsersButtonText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAllUsers, Mode=OneWay}"
+                        Click="UpdateAllUsers_Click" VerticalAlignment="Center" />
+            </Grid>
         </StackPanel>
         </Grid>
 

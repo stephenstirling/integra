@@ -1094,6 +1094,107 @@ public sealed class SuiteManager : INotifyPropertyChanged
         return error;
     }
 
+    // ---------- apps installed for all users: one administrator prompt for all of them ----------
+
+    private bool _updatingAllUsers;
+    private string? _allUsersMessage;
+
+    /// <summary>Third-party apps in Program Files with an update winget can install; updating them needs administrator rights.</summary>
+    public List<AppItem> AllUsersUpdates => Updatable
+        .Where(a => a.IsThirdParty && a.Entry.HasWinget && a.UpdateAvailable && ThirdPartyAutoUpdate.NeedsAdministrator(a.Record?.Path))
+        .ToList();
+    public bool HasAllUsersUpdates => AllUsersUpdates.Count > 0 || _allUsersMessage is not null;
+    public bool CanUpdateAllUsers => !_updatingAllUsers && !_updatingAll && AllUsersUpdates.Any(a => !a.IsBusy);
+    public string AllUsersButtonText => _updatingAllUsers ? "Updating…" : AllUsersUpdates.Count is > 1 and var n ? $"Update all-users apps ({n})" : "Update all-users apps";
+    public string AllUsersText => AllUsersUpdates.Count == 0 ? "" :
+        $"{NotificationPlanner.JoinNames(AllUsersUpdates.Select(a => a.Name).ToList())} {(AllUsersUpdates.Count == 1 ? "is" : "are")} installed for all users, " +
+        "so updating needs administrator rights. One Windows prompt covers all of them; apps that are running are skipped.";
+    public string AllUsersMessage => _allUsersMessage ?? "";
+    public bool HasAllUsersMessage => _allUsersMessage is not null;
+
+    /// <summary>
+    /// The Updates page's "Update all-users apps" button, and nothing else, calls this: it updates every app installed for
+    /// all users that isn't running, in one elevated winget run under a single administrator prompt, and says which were
+    /// skipped. Integra never closes an app for it.
+    /// </summary>
+    public async Task UpdateAllUsersAppsAsync()
+    {
+        if (!CanUpdateAllUsers) return;
+        var apps = AllUsersUpdates.Where(a => !a.IsBusy).ToList();
+        var skipped = apps.Where(IsRunning).ToList();
+        var due = apps.Except(skipped).ToList();
+        var skippedText = skipped.Count == 0 ? "" :
+            $" Skipped {NotificationPlanner.JoinNames(skipped.Select(a => a.Name).ToList())}: {(skipped.Count == 1 ? "it is" : "they are")} running. Close {(skipped.Count == 1 ? "it" : "them")} and click the button again.";
+        if (due.Count == 0)
+        {
+            _allUsersMessage = "Nothing was updated." + skippedText;
+            Notify();
+            return;
+        }
+
+        _updatingAllUsers = true;
+        _allUsersMessage = null;
+        var from = due.ToDictionary(a => a.Id, a => a.ComparedInstalledVersion);
+        foreach (var item in due) item.BeginWork("Updating, after the administrator prompt…");
+        RebuildUpdatable();
+        await _gate.WaitAsync();
+        var updated = new List<AppItem>();
+        var failed = new List<AppItem>();
+        try
+        {
+            StartupDiagnostics.Write($"Updating all-users apps with one administrator prompt: {string.Join(", ", due.Select(a => a.Name))}" +
+                (skipped.Count > 0 ? $"; skipped while running: {string.Join(", ", skipped.Select(a => a.Name))}" : ""));
+            var results = await AllUsersUpdate.RunAsync(due.Select(a => a.Entry.WingetId).ToList(), CancellationToken.None);
+            var found = await InstalledAppDetector.DetectAsync(due.Select(a => a.Entry), CancellationToken.None);
+            foreach (var item in due)
+            {
+                var ok = results.TryGetValue(item.Entry.WingetId, out var code) && Winget.Succeeded(code);
+                if (found.TryGetValue(item.Id, out var seen))
+                {
+                    if (item.Record is { IsDetected: false } own) { if (RecordRefresh.Apply(own, seen, item.Entry.SelfUpdates)) _store.Set(own); item.Record = own; }
+                    else item.Record = seen;
+                }
+                item.WingetInstalledVersion = (await Winget.GetInstalledAsync(item.Entry.WingetId, CancellationToken.None))?.Version;
+                if (ok)
+                {
+                    updated.Add(item);
+                    Record(item, ActivityKind.Updated, from[item.Id], item.ComparedInstalledVersion);
+                    ForgetAutoFailures(item);
+                }
+                else
+                {
+                    var error = results.ContainsKey(item.Entry.WingetId)
+                        ? $"winget couldn't update {item.Name} (code 0x{code:X8})."
+                        : $"The update of {item.Name} didn't finish.";
+                    failed.Add(item);
+                    item.ActionError = error;
+                    Record(item, ActivityKind.Updated, from[item.Id], item.Latest?.Version, error: error);
+                }
+                StartupDiagnostics.Write($"All-users update of {item.Name}: {(ok ? "done" : "failed")}{(results.ContainsKey(item.Entry.WingetId) ? $" (code {code})" : "")}");
+            }
+            _allUsersMessage = (updated.Count > 0 ? $"Updated {NotificationPlanner.JoinNames(updated.Select(a => a.Name).ToList())}." : "") +
+                (failed.Count > 0 ? $"{(updated.Count > 0 ? " " : "")}Couldn't update {NotificationPlanner.JoinNames(failed.Select(a => a.Name).ToList())}." : "") +
+                skippedText;
+        }
+        catch (OperationCanceledException)
+        {
+            _allUsersMessage = "Nothing was updated: the administrator prompt was declined." + skippedText;
+            StartupDiagnostics.Write("All-users update: the administrator prompt was declined");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            _allUsersMessage = "Couldn't start the update: " + ex.Message + skippedText;
+            StartupDiagnostics.Write("All-users update couldn't start: " + ex.Message);
+        }
+        finally
+        {
+            foreach (var item in due) item.EndWork();
+            _gate.Release();
+            _updatingAllUsers = false;
+            RebuildUpdatable();
+        }
+    }
+
     /// <summary>A background app that knows how to close itself, and whose program file Integra can find, can be stopped and started again without the person.</summary>
     private static bool CanRestartForUpdate(AppItem item) =>
         item.Entry.RunsInBackground
