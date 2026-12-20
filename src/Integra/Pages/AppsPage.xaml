@@ -125,9 +125,9 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="12">
                             <TextBlock Text="{x:Bind LatestVersionText, Mode=OneWay}" IsTextSelectionEnabled="True" />
-                            <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="Release notes"
+                            <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="{x:Bind ReleaseLinkText, Mode=OneWay}"
                                              Padding="0" VerticalAlignment="Center"
-                                             Visibility="{x:Bind UpdateAvailable, Mode=OneWay}" />
+                                             Visibility="{x:Bind ShowReleaseLinkForUpdate, Mode=OneWay}" />
                         </StackPanel>
 
                         <TextBlock Grid.Row="2" Text="Path"
@@ -157,6 +157,20 @@
                     <InfoBar Severity="Informational" IsOpen="{x:Bind HasKeptNote, Mode=OneWay}"
                              IsClosable="False" Title="Kept on this version"
                              Message="{x:Bind KeptNote, Mode=OneWay}" Margin="0,0,0,14" />
+
+                    <InfoBar Severity="Warning" IsOpen="{x:Bind CantCompareVersions, Mode=OneWay}"
+                             IsClosable="False" Title="Versions can't be compared"
+                             Message="{x:Bind VersionMismatchNote, Mode=OneWay}" Margin="0,0,0,14" />
+
+                    <!-- A third-party app's own automatic-update switch; it follows the setting for all third-party apps until changed. -->
+                    <StackPanel Spacing="4" Margin="0,0,0,14" Visibility="{x:Bind CanChooseAutoUpdate, Mode=OneWay}">
+                        <ToggleSwitch Header="Update automatically" IsOn="{x:Bind AutoUpdateOn, Mode=OneWay}"
+                                      OnContent="On" OffContent="Off" Toggled="AutoUpdate_Toggled" />
+                        <TextBlock Text="{x:Bind AutoUpdateSwitchNote, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind AutoUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasAutoUpdateNote, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
 
                     <InfoBar Severity="Warning" IsOpen="{x:Bind NeedsRepair, Mode=OneWay}"
                              IsClosable="False" Title="Needs repair"

@@ -39,11 +39,13 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     /// <summary>
     /// Updates Integra won't install by itself, so the person has to: all of them while automatic updates are off; otherwise
-    /// apps with their own setup wizard, apps Integra only detected, and apps whose automatic update failed.
+    /// apps with their own setup wizard, apps Integra only detected, and apps whose automatic update failed. A third-party
+    /// app follows its own "Update automatically" switch: it needs the person while that is off, after three failed tries,
+    /// or when its update needs an administrator prompt.
     /// </summary>
     public IReadOnlyList<AppItem> UpdatesNeedingYou =>
-        UpdatableByIntegra.Where(item => !_settings.Current.AutoUpdate || !CanUpdateUnattended(item) || item.IsDetected ||
-                                _autoFailed.Contains(AutoKey(item))).ToList();
+        UpdatableByIntegra.Where(item => item.IsThirdParty ? !item.AutoUpdateOn || item.AutoUpdateNeedsYou
+            : !_settings.Current.AutoUpdate || !CanUpdateUnattended(item) || item.IsDetected || _autoFailed.Contains(AutoKey(item))).ToList();
 
     /// <summary>
     /// The updates Integra installs itself, with Update all and automatic updates. Apps that update themselves are listed on
@@ -325,7 +327,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         foreach (var entry in CustomApps.Merge(LoadCatalog(), _settings.Current.CustomApps).OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
             _allItems.Add(new AppItem(entry) { Record = _store.Get(entry.Id) });
         RefillApps();
-        _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } };
+        _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } else RefreshAutoStates(); };
 
         await ValidateRecordsAsync();
         await DetectInstalledAsync();
@@ -351,7 +353,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RefreshToolStates();
             if (IsCheckDue()) await CheckNowAsync();
             else if (_retryChecksAt is { } retry && DateTimeOffset.UtcNow >= retry && CanRetryFailedChecks) await RetryFailedChecksAsync();
-            else if (_settings.Current.AutoUpdate && UpdatableByIntegra.Count > 0) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
+            else if (_settings.Current.AutoUpdate && UpdatableByIntegra.Any(a => !a.IsThirdParty)) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
         };
         _timer.Start();
     }
@@ -616,6 +618,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 try
                 {
                     var release = await ReleaseSource.GetLatestAsync(item.Entry);
+                    // Compare like with like: winget's idea of the installed version against winget's newest.
+                    item.WingetInstalledVersion = release?.Provider == "winget" && item.IsThirdParty && item.Record is not null
+                        ? (await Winget.GetInstalledAsync(item.Entry.WingetId, CancellationToken.None))?.Version
+                        : null;
                     item.Latest = release;
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                     _checkErrors.Remove(item.Id);
@@ -664,8 +670,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RebuildUpdatable();
         }
 
-        if (updateLastChecked && _settings.Current.AutoUpdate && UpdatableByIntegra.Count > 0)
+        if (updateLastChecked && _settings.Current.AutoUpdate && UpdatableByIntegra.Any(a => !a.IsThirdParty))
             await UpdateAllAsync(automatic: true);
+        if (updateLastChecked) await UpdateThirdPartyAutomaticallyAsync();
     }
 
     /// <summary>Reinstalls a damaged portable app from its latest verified release.</summary>
@@ -851,6 +858,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             _store.Set(record);
             item.Record = record;
             Record(item, kind, fromVersion, record.Version, automatic);
+            ForgetAutoFailures(item);
 
             if (wasRunning)
             {
@@ -884,7 +892,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public async Task UpdateAllAsync(bool automatic = false)
     {
         if (_updatingAll) return;
-        if (automatic && UpdatableByIntegra.Count > 0 && AutomaticUpdatesWaitReason() is { } wait)
+        if (automatic && UpdatableByIntegra.Any(a => !a.IsThirdParty) && AutomaticUpdatesWaitReason() is { } wait)
         {
             if (_settings.Current.UpdatesWaitingSince is null)
                 _settings.Update(s => s.UpdatesWaitingSince = DateTime.Now);
@@ -893,8 +901,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
         if (_settings.Current.UpdatesWaitingSince is not null)
             _settings.Update(s => s.UpdatesWaitingSince = null);
+        // Third-party apps are updated automatically only by their own switch (UpdateThirdPartyAutomaticallyAsync).
         var eligible = UpdatableByIntegra
-            .Where(item => !automatic || (CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
+            .Where(item => !automatic || (!item.IsThirdParty && CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
         var waiting = automatic
             ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning, CanRestartForUpdate(item))).ToList()
@@ -949,6 +958,140 @@ public sealed class SuiteManager : INotifyPropertyChanged
             Notify();
             if (automatic) AutoUpdatesFinished?.Invoke(this, new AutoUpdateReport(updated, failed));
         }
+    }
+
+    // ---------- automatic updates of third-party apps ----------
+
+    private bool _updatingThirdParty;
+
+    /// <summary>Sets an app's own "Update automatically" switch; kept only where it differs from the setting for all third-party apps.</summary>
+    public void SetThirdPartyAutoUpdate(AppItem item, bool on)
+    {
+        if (!item.CanChooseAutoUpdate) return;
+        _settings.Update(s => ThirdPartyAutoUpdate.SetForApp(item.Id, on, s.AutoUpdateThirdParty, s.ThirdPartyAutoUpdateApps));
+        RebuildUpdatable();
+    }
+
+    private AutoUpdateCandidate CandidateFor(AppItem item)
+    {
+        var s = _settings.Current;
+        var on = item.CanChooseAutoUpdate && ThirdPartyAutoUpdate.IsOn(item.Id, s.AutoUpdateThirdParty, s.ThirdPartyAutoUpdateApps);
+        var available = item.UpdateAvailable && !IsUpdateSuppressed(item) && !item.IsKept;
+        s.ThirdPartyAutoUpdateFailures.TryGetValue(item.Id, out var failure);
+        return new AutoUpdateCandidate(on, item.Entry.HasWinget, available, item.UpdateReady,
+            Running: on && available && IsRunning(item),
+            NeedsAdministrator: ThirdPartyAutoUpdate.NeedsAdministrator(item.Record?.Path), failure);
+    }
+
+    /// <summary>True when the app's program is running, or Integra can't tell which program it is.</summary>
+    private static bool IsRunning(AppItem item)
+    {
+        var names = new[] { SelfUpdatingApps.ExeName(item.Entry), item.Record?.ExeName ?? "" }
+            .Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return names.Count == 0 || names.Any(AppStopper.IsRunning);
+    }
+
+    /// <summary>Works out what each third-party app's automatic update does now, for its notes and for UpdatesNeedingYou.</summary>
+    private void RefreshAutoStates()
+    {
+        var s = _settings.Current;
+        foreach (var item in _allItems.Where(a => a.IsThirdParty))
+        {
+            var candidate = CandidateFor(item);
+            item.SetAutoUpdate(candidate.On, !s.ThirdPartyAutoUpdateApps.ContainsKey(item.Id),
+                ThirdPartyAutoUpdate.Decide(candidate, DateTimeOffset.UtcNow), candidate.Failure);
+        }
+    }
+
+    private void ForgetAutoFailures(AppItem item)
+    {
+        if (_settings.Current.ThirdPartyAutoUpdateFailures.ContainsKey(item.Id))
+            _settings.Update(s => s.ThirdPartyAutoUpdateFailures.Remove(item.Id));
+    }
+
+    /// <summary>
+    /// Updates, silently with winget, each third-party app whose "Update automatically" switch is on and that isn't running;
+    /// run after the regular check, so a running app is tried again at the next check or the next sign-in. Waits while the
+    /// connection is metered, outside the chosen hours and while battery saver is on. Each update, and each failure, goes
+    /// into Recent activity and the log, and one notification follows.
+    /// </summary>
+    public async Task UpdateThirdPartyAutomaticallyAsync()
+    {
+        if (_updatingThirdParty || _updatingAll) return;
+        RefreshAutoStates();
+        var due = Apps.Where(a => a.AutoDecision == AutoUpdateDecision.Update && !a.IsBusy).ToList();
+        if (due.Count == 0) return;
+
+        var wait = AutomaticUpdatesWaitReason() ?? (Integra.Shell.BatterySaver.IsOn() ? "Automatic updates wait while battery saver is on." : null);
+        if (wait is not null)
+        {
+            StartupDiagnostics.Write($"Automatic updates of {string.Join(", ", due.Select(a => a.Name))} wait: {wait}");
+            if (_updateBatchMessage != wait) { _updateBatchMessage = wait; Notify(); }
+            return;
+        }
+
+        _updatingThirdParty = true;
+        var updated = new List<(string Name, string Version)>();
+        var failed = new List<(string Name, string Error)>();
+        try
+        {
+            foreach (var item in due)
+            {
+                // Looked at again just before, since the person may have opened it meanwhile.
+                if (ThirdPartyAutoUpdate.Decide(CandidateFor(item), DateTimeOffset.UtcNow) != AutoUpdateDecision.Update) continue;
+                if (await AutoUpdateThirdPartyAsync(item) is { } error) failed.Add((item.Name, error));
+                else updated.Add((item.Name, item.ComparedInstalledVersion ?? item.Latest?.Version ?? ""));
+            }
+        }
+        finally
+        {
+            _updatingThirdParty = false;
+            RebuildUpdatable();
+        }
+        if (updated.Count + failed.Count > 0) AutoUpdatesFinished?.Invoke(this, new AutoUpdateReport(updated, failed));
+    }
+
+    /// <summary>One automatic winget upgrade; returns the error for the person, or null when it worked.</summary>
+    private async Task<string?> AutoUpdateThirdPartyAsync(AppItem item)
+    {
+        var from = item.ComparedInstalledVersion;
+        var to = item.Latest?.Version;
+        string? error = null;
+        item.BeginWork("Updating automatically…");
+        RebuildUpdatable();
+        await _gate.WaitAsync();
+        try
+        {
+            StartupDiagnostics.Write($"Automatic update of {item.Name} from {from} to {to} with winget");
+            // The agreements are accepted only because the person turned automatic updates on for this app.
+            await Winget.UpgradeSilentlyAsync(item.Entry.WingetId, item.Name, acceptAgreements: CandidateFor(item).On, CancellationToken.None);
+
+            var found = await InstalledAppDetector.DetectAsync(new[] { item.Entry }, CancellationToken.None);
+            if (found.TryGetValue(item.Id, out var seen))
+            {
+                if (item.Record is { IsDetected: false } own) { if (RecordRefresh.Apply(own, seen, item.Entry.SelfUpdates)) _store.Set(own); item.Record = own; }
+                else item.Record = seen;
+            }
+            item.WingetInstalledVersion = (await Winget.GetInstalledAsync(item.Entry.WingetId, CancellationToken.None))?.Version;
+            Record(item, ActivityKind.Updated, from, item.ComparedInstalledVersion ?? to, automatic: true);
+            StartupDiagnostics.Write($"Automatic update of {item.Name} finished: now {item.ComparedInstalledVersion}");
+            ForgetAutoFailures(item);
+        }
+        catch (Exception ex)
+        {
+            error = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
+            Record(item, ActivityKind.Updated, from, to, automatic: true, error: error);
+            StartupDiagnostics.Write($"Automatic update of {item.Name} failed: {error}");
+            _settings.Update(s => s.ThirdPartyAutoUpdateFailures[item.Id] =
+                ThirdPartyAutoUpdate.Failed(s.ThirdPartyAutoUpdateFailures.GetValueOrDefault(item.Id), to ?? "", error, DateTimeOffset.UtcNow));
+        }
+        finally
+        {
+            item.EndWork();
+            _gate.Release();
+        }
+        if (error is not null) item.ActionError = error;
+        return error;
     }
 
     /// <summary>A background app that knows how to close itself, and whose program file Integra can find, can be stopped and started again without the person.</summary>
@@ -1041,6 +1184,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     private void RebuildUpdatable()
     {
         foreach (var item in Apps) item.IsKept = UpdateVisibility.IsKept(item.Id, _settings.Current.KeptApps);
+        RefreshAutoStates();
         var candidates = Apps.Where(a => a.HasWaitingUpdate).ToList();
         var visible = candidates.Where(a => !IsUpdateSuppressed(a)).ToList();
         var suppressed = candidates.Except(visible).ToList();

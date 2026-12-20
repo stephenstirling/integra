@@ -24,6 +24,7 @@ public sealed partial class SettingsPage : Page
         AutoSelfSwitch.IsOn = s.AutoUpdateIntegra;
         IntervalBox.SelectedIndex = s.CheckIntervalHours == 12 ? 0 : 1;
         ThirdPartySwitch.IsOn = s.ShowThirdParty;
+        AutoThirdPartySwitch.IsOn = s.AutoUpdateThirdParty;
         StartupSwitch.IsOn = s.StartWithWindows;
         MinimizedSwitch.IsOn = s.StartMinimized;
         TraySwitch.IsOn = s.KeepRunningInTray;
@@ -191,6 +192,13 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         var on = ThirdPartySwitch.IsOn;
         App.Suite.Settings.Update(s => s.ShowThirdParty = on);
+    }
+
+    private void AutoThirdPartySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var on = AutoThirdPartySwitch.IsOn;
+        App.Suite.Settings.Update(s => s.AutoUpdateThirdParty = on);
     }
 
     private void IntervalBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

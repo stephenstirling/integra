@@ -22,8 +22,10 @@
                     <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind SelfUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasSelfUpdateNote, Mode=OneWay}"
                                Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                    <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="View release on GitHub"
-                                     Padding="0" HorizontalAlignment="Left" />
+                    <TextBlock Text="{x:Bind AutoUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasAutoUpdateNote, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                    <HyperlinkButton NavigateUri="{x:Bind ReleaseUri, Mode=OneWay}" Content="{x:Bind ReleaseLinkText, Mode=OneWay}"
+                                     Visibility="{x:Bind HasReleaseLink, Mode=OneWay}" Padding="0" HorizontalAlignment="Left" />
                     <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind ReleaseNotesText, Mode=OneWay}" TextWrapping="Wrap"
                                    MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    Visibility="{x:Bind HasReleaseNotes, Mode=OneWay}" />

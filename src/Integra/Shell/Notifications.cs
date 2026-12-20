@@ -38,7 +38,8 @@ public sealed class Notifications : IDisposable
         suite.AttentionChanged += (_, _) => Review();
         suite.AutoUpdatesFinished += (_, report) =>
         {
-            if (NotificationPlanner.AfterAutomaticUpdates(report.Updated, report.Failed) is { } request) Show(request);
+            // Said after the updates ran, never before, and without a sound.
+            if (NotificationPlanner.AfterAutomaticUpdates(report.Updated, report.Failed) is { } request) Show(request, quiet: true);
         };
     }
 
@@ -73,12 +74,13 @@ public sealed class Notifications : IDisposable
         foreach (var request in show) Show(request);
     }
 
-    private void Show(NotificationRequest request)
+    private void Show(NotificationRequest request, bool quiet = false)
     {
         if (!_registered || !_suite.Settings.Current.ShowNotifications) return;
         try
         {
             var builder = new AppNotificationBuilder().AddArgument("action", request.Action);
+            if (quiet) builder.MuteAudio();
             if (request.AppId.Length > 0) builder.AddArgument("app", request.AppId);
             builder.AddText(request.Title).AddText(request.Body);
             if (request.Action != "open")

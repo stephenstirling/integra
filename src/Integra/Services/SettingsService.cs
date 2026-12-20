@@ -29,6 +29,8 @@ public sealed class SettingsService
         _settings.DeferredUpdateVersions ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.DeferredUpdatesUntilUtc ??= new(StringComparer.OrdinalIgnoreCase);
         _settings.KeptApps ??= new();
+        _settings.ThirdPartyAutoUpdateApps = new(_settings.ThirdPartyAutoUpdateApps ?? new(), StringComparer.OrdinalIgnoreCase);
+        _settings.ThirdPartyAutoUpdateFailures = new(_settings.ThirdPartyAutoUpdateFailures ?? new(), StringComparer.OrdinalIgnoreCase);
     }
 
     public AppSettings Current => _settings;
