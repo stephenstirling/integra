@@ -10,13 +10,15 @@ public static class ReleaseSource
 {
     public static async Task<ReleaseInfo?> GetLatestAsync(CatalogEntry entry, CancellationToken ct = default)
     {
-        if (entry.HasWinget && await Winget.GetLatestVersionAsync(entry.WingetId, ct).ConfigureAwait(false) is { } version)
+        if (entry.HasWinget && await Winget.GetLatestAsync(entry.WingetId, ct).ConfigureAwait(false) is { } latest)
         {
+            var link = ReleaseLinks.ForWinget(entry, latest.ReleaseNotesUrl);
             return new ReleaseInfo
             {
-                Tag = version,
-                Version = VersionUtil.Clean(version),
-                HtmlUrl = entry.RepoUrl,
+                Tag = latest.Version,
+                Version = VersionUtil.Clean(latest.Version),
+                HtmlUrl = link.Url,
+                LinkIsWebsite = link.IsWebsite,
                 Provider = "winget",
             };
         }

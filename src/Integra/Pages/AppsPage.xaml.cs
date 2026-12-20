@@ -266,6 +266,13 @@ public sealed partial class AppsPage : Page
         if (ItemOf(sender) is { } item) Suite.SetKept(item, !item.IsKept);
     }
 
+    private void AutoUpdate_Toggled(object sender, RoutedEventArgs e)
+    {
+        // The switch also fires when its binding shows the app's current state; only a change by the person is saved.
+        if (sender is ToggleSwitch toggle && ItemOf(sender) is { } item && toggle.IsOn != item.AutoUpdateOn)
+            Suite.SetThirdPartyAutoUpdate(item, toggle.IsOn);
+    }
+
     private async void RepairInstallation_Click(object sender, RoutedEventArgs e)
     {
         if (ItemOf(sender) is { } item)

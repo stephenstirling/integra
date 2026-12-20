@@ -88,7 +88,11 @@ public sealed class AppItem : INotifyPropertyChanged
         }
     }
     public bool HasSectionTitle => SectionTitle.Length > 0;
-    public Uri? ReleaseUri => Uri.TryCreate(_latest?.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
+    public Uri? ReleaseUri => ReleaseLinks.Address(_latest);
+    /// <summary>"View release on GitHub", "Release notes" or "Visit website", as fits where the link goes; empty when there's none.</summary>
+    public string ReleaseLinkText => ReleaseLinks.Text(_latest);
+    public bool HasReleaseLink => ReleaseLinkText.Length > 0;
+    public bool ShowReleaseLinkForUpdate => UpdateAvailable && HasReleaseLink;
     public string ReleaseNotesText => string.IsNullOrWhiteSpace(_latest?.Body)
         ? "No release notes were published for this version."
         : _latest.Body.Trim();
@@ -223,9 +227,70 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>Integra can install a newer version: its usual updates, or winget's for an app that updates itself but hasn't yet.</summary>
     public bool UpdateAvailable =>
         Entry.SelfUpdates ? SelfState == SelfUpdateState.UpdateAvailable
-        : _record is not null && _latest is not null
-        && !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
-        && VersionUtil.IsNewer(_latest.Version, _record.Version);
+        : _record is not null && _latest is not null && (Entry.IsThirdParty ? Verdict == VersionVerdict.Newer   // like with like, or not at all
+        : !(_record.IsDetected && !VersionUtil.TryParse(_record.Version, out _)) // an unreadable version on a found copy isn't a reason to claim an update
+        && VersionUtil.IsNewer(_latest.Version, _record.Version));
+
+    private string? _wingetInstalledVersion;
+    /// <summary>The installed version as winget numbers it (`winget list`), when the newest version came from winget too.</summary>
+    public string? WingetInstalledVersion
+    {
+        get => _wingetInstalledVersion;
+        set { if (_wingetInstalledVersion == value) return; _wingetInstalledVersion = value; Changed(); }
+    }
+
+    /// <summary>The installed version compared with the newest: winget's own when both come from winget, otherwise the app's.</summary>
+    public string? ComparedInstalledVersion => _latest?.Provider == "winget"
+        ? VersionMatch.Installed(_record?.Version, _wingetInstalledVersion)
+        : _record?.Version;
+
+    /// <summary>How a third-party app's installed version stands against the newest (VersionMatch).</summary>
+    public VersionVerdict Verdict => VersionMatch.Compare(ComparedInstalledVersion, _latest?.Version);
+
+    /// <summary>An installed third-party app whose version Integra can't compare with the newest, so it offers no update.</summary>
+    public bool CantCompareVersions => Entry.IsThirdParty && _record is not null && _record.Kind != InstallKind.Tool && _latest is not null
+        && _stagedVersion is null && Verdict is VersionVerdict.NotComparable or VersionVerdict.Unknown;
+
+    public string VersionMismatchNote => !CantCompareVersions ? "" :
+        (Verdict == VersionVerdict.Unknown
+            ? $"Windows doesn't say which version of {Name} is installed, so Integra can't tell whether it's up to date."
+            : $"{Name} numbers its installed version (v{VersionUtil.Clean(ComparedInstalledVersion ?? "")}) differently from {(_latest!.Provider == "winget" ? "winget" : Entry.SourceName)}'s newest " +
+              $"(v{VersionUtil.Clean(_latest!.Version)}), so Integra can't tell whether it's up to date.") +
+        " It doesn't offer an update or update it automatically." + (Entry.SelfUpdates ? $" {Name} keeps itself up to date." : "");
+
+    // ----- automatic updates of a third-party app (set by SuiteManager) -----
+
+    private bool _autoUpdateOn;
+    private bool _autoUpdateFollowsAll = true;
+    private AutoUpdateDecision _autoDecision;
+    private AutoUpdateFailure? _autoFailure;
+
+    /// <summary>True when the app's "Update automatically" switch is on, whether by its own choice or the setting for all.</summary>
+    public bool AutoUpdateOn => _autoUpdateOn;
+    public AutoUpdateDecision AutoDecision => _autoDecision;
+    public AutoUpdateFailure? AutoFailure => _autoFailure;
+
+    public void SetAutoUpdate(bool on, bool followsAll, AutoUpdateDecision decision, AutoUpdateFailure? failure)
+    {
+        if (_autoUpdateOn == on && _autoUpdateFollowsAll == followsAll && _autoDecision == decision && ReferenceEquals(_autoFailure, failure)) return;
+        _autoUpdateOn = on;
+        _autoUpdateFollowsAll = followsAll;
+        _autoDecision = decision;
+        _autoFailure = failure;
+        Changed();
+    }
+
+    /// <summary>The details page shows the app's own switch: installed third-party apps winget can update.</summary>
+    public bool CanChooseAutoUpdate => Entry.IsThirdParty && Entry.HasWinget && _record is not null && _record.Kind != InstallKind.Tool;
+    public string AutoUpdateSwitchNote =>
+        (_autoUpdateOn
+            ? $"Integra updates {Name} silently with winget when it isn't running, accepting its installer's terms for you."
+            : $"Integra tells you about {Name}'s updates and installs them when you click Update.") +
+        (_autoUpdateFollowsAll ? " Follows \"Update third-party apps automatically\" in Settings." : " Set for this app only.");
+    public string AutoUpdateNote => _autoUpdateOn ? ThirdPartyAutoUpdate.Note(_autoDecision, Name, _autoFailure) : "";
+    public bool HasAutoUpdateNote => AutoUpdateNote.Length > 0;
+    /// <summary>Automatic updates of the app stopped after three failures, or can't run without an administrator prompt.</summary>
+    public bool AutoUpdateNeedsYou => _autoUpdateOn && _autoDecision is AutoUpdateDecision.Stopped or AutoUpdateDecision.NeedsAdministrator;
 
     private string? _stagedVersion;
     /// <summary>For an app that updates itself: the version it has downloaded but isn't running yet (SelfUpdatingApps.FindStaged).</summary>
@@ -233,7 +298,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     /// <summary>Where an app that updates itself stands; None for every other app and for tools such as Vencord.</summary>
     public SelfUpdateState SelfState => Entry.SelfUpdates && _record is not null && _record.Kind != InstallKind.Tool
-        ? SelfUpdatingApps.Decide(_record.Version, _latest?.Version, _stagedVersion, Entry.HasWinget)
+        ? SelfUpdatingApps.Decide(ComparedInstalledVersion, _latest?.Version, _stagedVersion, Entry.HasWinget)
         : SelfUpdateState.None;
     public bool UpdateReady => SelfState == SelfUpdateState.UpdateReady;
     public bool UpdatesItselfSoon => SelfState == SelfUpdateState.WillUpdateItself;
@@ -337,7 +402,8 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>Install, Update or (for a tool) Repair button in the detail panel.</summary>
     public string PrimaryText => CanRestartToFinish ? $"Restart {Name}" : UpdateReady || UpdatesItselfSoon ? $"Open {Name}"
         : UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
-        : _record.Kind == InstallKind.Tool ? "Repair" : SelfState == SelfUpdateState.Unknown ? "Updates itself" : "Up to date";
+        : _record.Kind == InstallKind.Tool ? "Repair" : CantCompareVersions && !Entry.SelfUpdates ? "Can't compare versions"
+        : SelfState == SelfUpdateState.Unknown ? "Updates itself" : "Up to date";
     public bool CanPrimary => !_busy && (UpdateAvailable || CanRestartToFinish || (UpdateReady || UpdatesItselfSoon) && CanOpen ||
         _record is { Kind: InstallKind.Tool } || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
     /// <summary>The first button on an Updates page row.</summary>

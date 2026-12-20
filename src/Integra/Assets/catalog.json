@@ -123,6 +123,7 @@
     "provider": "winget",
     "wingetId": "Google.Chrome",
     "homepage": "https://www.google.com/chrome/",
+    "releaseNotes": "https://chromereleases.googleblog.com/",
     "selfUpdates": true,
     "pendingUpdate": "newExe",
     "detect": {

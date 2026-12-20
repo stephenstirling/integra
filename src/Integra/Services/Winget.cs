@@ -37,16 +37,91 @@ public static class Winget
         catch { return false; }
     }
 
-    /// <summary>The newest version winget's own source lists for the package, or null when winget isn't usable or doesn't know it.</summary>
-    public static async Task<string?> GetLatestVersionAsync(string id, CancellationToken ct)
+    public sealed record Latest(string Version, string ReleaseNotesUrl);
+
+    /// <summary>
+    /// The newest version winget's own source lists for the package, with its release notes link when the manifest has one;
+    /// null when winget isn't usable or doesn't know it.
+    /// </summary>
+    public static async Task<Latest?> GetLatestAsync(string id, CancellationToken ct)
     {
         if (!IsValidId(id)) return null;
         try
         {
             var r = await RunAsync($"show --id {id} --exact --source winget --accept-source-agreements --disable-interactivity", ct).ConfigureAwait(false);
-            return r.ExitCode == 0 ? ParseVersion(r.Output) : null;
+            return r.ExitCode == 0 && ParseVersion(r.Output) is { } version ? new Latest(version, ParseReleaseNotesUrl(r.Output)) : null;
         }
         catch { return null; }
+    }
+
+    /// <summary>The "Release Notes Url:" of `winget show` output when it is https, otherwise "".</summary>
+    public static string ParseReleaseNotesUrl(string output) =>
+        Regex.Match(output, @"^\s*Release Notes Url:\s*(?<v>\S+)\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase) is { Success: true } m &&
+        Uri.TryCreate(m.Groups["v"].Value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? m.Groups["v"].Value : "";
+
+    /// <summary>What `winget list` says about an installed package: its version as winget numbers it, and a newer one if any.</summary>
+    public sealed record Installed(string Version, string Available);
+
+    /// <summary>
+    /// winget's own idea of the installed version, from the same manifest as the newest version, so the two compare like
+    /// with like. Null when winget can't be used or doesn't see the package installed.
+    /// </summary>
+    public static async Task<Installed?> GetInstalledAsync(string id, CancellationToken ct)
+    {
+        if (!IsValidId(id)) return null;
+        try
+        {
+            var r = await RunAsync($"list --id {id} --exact --source winget --accept-source-agreements --disable-interactivity", ct).ConfigureAwait(false);
+            return r.ExitCode == 0 ? ParseList(r.Output, id) : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// The row for <paramref name="id"/> in `winget list` output (Name, Id, Version, Available, Source), with columns found
+    /// from the header as in <see cref="ParseSearch"/>. The version is as winget prints it: it may be "Unknown" or "&lt; 2.0".
+    /// </summary>
+    public static Installed? ParseList(string output, string id)
+    {
+        var lines = output.Replace("\r\n", "\n").Split('\n').Select(l => l[(l.LastIndexOf('\r') + 1)..]).ToList();
+        var dashes = lines.FindIndex(l => l.Length > 10 && l.Trim().All(c => c == '-'));
+        if (dashes < 1) return null;
+        var header = lines[dashes - 1];
+        var idAt = ColumnStart(header, "Id");
+        var versionAt = ColumnStart(header, "Version");
+        if (idAt <= 0 || versionAt <= idAt) return null;
+        var availableAt = ColumnStart(header, "Available");
+        var sourceAt = ColumnStart(header, "Source");
+        var versionEnd = new[] { availableAt, sourceAt }.Where(i => i > versionAt).DefaultIfEmpty(int.MaxValue).Min();
+
+        foreach (var line in lines.Skip(dashes + 1))
+        {
+            if (line.Length <= versionAt || line[idAt - 1] != ' ' || line[versionAt - 1] != ' ') continue;
+            if (!line[idAt..versionAt].Trim().Equals(id, StringComparison.OrdinalIgnoreCase)) continue;
+            var version = line[versionAt..Math.Min(line.Length, versionEnd)].Trim();
+            var available = availableAt > versionAt && line.Length > availableAt
+                ? line[availableAt..Math.Min(line.Length, sourceAt > availableAt ? sourceAt : int.MaxValue)].Trim()
+                : "";
+            return new Installed(version, available);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// What an automatic update runs: an upgrade only (never a second install), silent, with the package's and the source's
+    /// agreements accepted only when <paramref name="acceptAgreements"/> says the person allowed it.
+    /// </summary>
+    public static string UpgradeArguments(string id, bool acceptAgreements) =>
+        $"upgrade --id {id} --exact --source winget --silent --disable-interactivity" +
+        (acceptAgreements ? " --accept-package-agreements --accept-source-agreements" : "");
+
+    /// <summary>Upgrades an installed package silently, for an automatic update. Throws a message for the person when it fails.</summary>
+    public static async Task UpgradeSilentlyAsync(string id, string appName, bool acceptAgreements, CancellationToken ct)
+    {
+        if (!IsValidId(id)) throw new UserFacingException($"{appName} has an invalid winget ID in Integra's catalog.");
+        var r = await RunAsync(UpgradeArguments(id, acceptAgreements), ct).ConfigureAwait(false);
+        if (!Succeeded(r.ExitCode))
+            throw new UserFacingException($"winget couldn't update {appName} (code 0x{r.ExitCode:X8}). {LastLine(r.Output)}".Trim());
     }
 
     /// <summary>Installs the package, or upgrades it when a copy is already present.</summary>

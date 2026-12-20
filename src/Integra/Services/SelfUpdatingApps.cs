@@ -31,12 +31,19 @@ public static class SelfUpdatingApps
     /// <summary>Chrome: the new version waits as new_chrome.exe beside chrome.exe until Chrome restarts.</summary>
     public const string NewExe = "newExe";
 
+    /// <summary>
+    /// The row's state. Versions are compared like with like (VersionMatch): two that are numbered differently, such as
+    /// Epic's own 0.139.0 and winget's 1.3.210.0, count as Unknown, never as an update or as up to date.
+    /// </summary>
     public static SelfUpdateState Decide(string? installed, string? latest, string? staged, bool hasWinget)
     {
         if (staged is { Length: > 0 }) return SelfUpdateState.UpdateReady;
-        if (!VersionUtil.TryParse(installed, out _) || !VersionUtil.TryParse(latest, out _)) return SelfUpdateState.Unknown;
-        if (!VersionUtil.IsNewer(latest, installed)) return SelfUpdateState.UpToDate;
-        return hasWinget ? SelfUpdateState.UpdateAvailable : SelfUpdateState.WillUpdateItself;
+        return VersionMatch.Compare(installed, latest) switch
+        {
+            VersionVerdict.UpToDate => SelfUpdateState.UpToDate,
+            VersionVerdict.Newer => hasWinget ? SelfUpdateState.UpdateAvailable : SelfUpdateState.WillUpdateItself,
+            _ => SelfUpdateState.Unknown,
+        };
     }
 
     /// <summary>

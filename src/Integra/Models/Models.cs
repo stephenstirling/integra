@@ -37,6 +37,8 @@ public sealed class CatalogEntry
     public string WingetId { get; init; } = "";
     /// <summary>Project page shown instead of the GitHub repository when the app isn't distributed through GitHub.</summary>
     public string Homepage { get; init; } = "";
+    /// <summary>The app's own release notes page (https), linked from an update when winget's manifest names none.</summary>
+    public string ReleaseNotes { get; init; } = "";
 
     /// <summary>Command-line switches that make this app's setup program (.exe) install without windows (NSIS "/S", Inno "/VERYSILENT"). Empty means its setup is interactive.</summary>
     public string SilentArgs { get; init; } = "";
@@ -207,6 +209,8 @@ public sealed class ReleaseInfo
     /// <summary>The tag without a leading "v".</summary>
     public string Version { get; init; } = "";
     public string HtmlUrl { get; init; } = "";
+    /// <summary>True when <see cref="HtmlUrl"/> is the app's website rather than this release's notes.</summary>
+    public bool LinkIsWebsite { get; init; }
     /// <summary>"winget" when the version came from Windows Package Manager and winget will do the install; empty otherwise.</summary>
     public string Provider { get; init; } = "";
     public string Body { get; init; } = "";
@@ -255,6 +259,15 @@ public sealed class AppSettings
     public DateTime? UpdatesWaitingSince { get; set; }
     /// <summary>Automatic updates wait while the connection is metered (a phone hotspot, a capped plan).</summary>
     public bool AvoidMeteredConnections { get; set; } = true;
+    /// <summary>
+    /// Update third-party apps silently with winget, accepting each app's installer terms for the person. Off by default.
+    /// Each app's own switch (<see cref="ThirdPartyAutoUpdateApps"/>) overrides it.
+    /// </summary>
+    public bool AutoUpdateThirdParty { get; set; }
+    /// <summary>App id to the person's own choice for that app, kept only where it differs from <see cref="AutoUpdateThirdParty"/>.</summary>
+    public Dictionary<string, bool> ThirdPartyAutoUpdateApps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>App id to its failed automatic updates in a row; removed once an update of the app works.</summary>
+    public Dictionary<string, AutoUpdateFailure> ThirdPartyAutoUpdateFailures { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Apps the person added from winget; they appear with the third-party apps.</summary>
     public List<CustomApp> CustomApps { get; set; } = new();
     /// <summary>App id to exact release version the person chose to skip.</summary>
@@ -269,6 +282,15 @@ public sealed class AppSettings
     /// </summary>
     public List<string> KeptApps { get; set; } = new();
     public DateTimeOffset? LastCheckedUtc { get; set; }
+}
+
+/// <summary>Failed automatic updates of one third-party app in a row (ThirdPartyAutoUpdate).</summary>
+public sealed class AutoUpdateFailure
+{
+    public int Count { get; set; }
+    public DateTimeOffset LastAttemptUtc { get; set; }
+    public string Version { get; set; } = "";
+    public string Error { get; set; } = "";
 }
 
 /// <summary>An app the person added from winget's catalog.</summary>

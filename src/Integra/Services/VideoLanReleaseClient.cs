@@ -61,6 +61,7 @@ public static class VideoLanReleaseClient
             Tag = version,
             Version = version,
             HtmlUrl = ProjectUrl,
+            LinkIsWebsite = true,
             Assets = new[]
             {
                 new ReleaseAsset { Name = file, Url = ListingUrl + file, Sha256 = hash, MirrorsAllowed = true },

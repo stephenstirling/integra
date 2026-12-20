@@ -61,7 +61,7 @@ public sealed class ActivityEntry
     {
         get
         {
-            if (Error is not null) return $"{Attempt} failed: {Error}";
+            if (Error is not null) return $"{(Automatic ? "Automatic " + Attempt.ToLowerInvariant() : Attempt)} failed: {Error}";
             return Kind switch
             {
                 ActivityKind.Installed => "Installed",
