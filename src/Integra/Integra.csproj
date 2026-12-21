@@ -43,6 +43,8 @@
   <ItemGroup>
     <Content Update="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The MIT licence travels with the app, in the zip and the installer. -->
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
