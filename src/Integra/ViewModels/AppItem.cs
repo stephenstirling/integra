@@ -232,16 +232,23 @@ public sealed class AppItem : INotifyPropertyChanged
         && VersionUtil.IsNewer(_latest.Version, _record.Version));
 
     private string? _wingetInstalledVersion;
-    /// <summary>The installed version as winget numbers it (`winget list`), when the newest version came from winget too.</summary>
+    private string? _wingetReadFor;
+    /// <summary>
+    /// The installed version as winget numbers it (`winget list`), when the newest version came from winget too. Setting it
+    /// remembers which installed version Windows listed then, so the reading is dropped once that changes.
+    /// </summary>
     public string? WingetInstalledVersion
     {
         get => _wingetInstalledVersion;
-        set { if (_wingetInstalledVersion == value) return; _wingetInstalledVersion = value; Changed(); }
+        set { _wingetInstalledVersion = value; _wingetReadFor = _record?.Version; Changed(); }
     }
 
-    /// <summary>The installed version compared with the newest: winget's own when both come from winget, otherwise the app's.</summary>
+    /// <summary>
+    /// The installed version compared with the newest, and the one shown: winget's own when both come from winget and its
+    /// reading is still current, otherwise the version Windows lists now.
+    /// </summary>
     public string? ComparedInstalledVersion => _latest?.Provider == "winget"
-        ? VersionMatch.Installed(_record?.Version, _wingetInstalledVersion)
+        ? VersionMatch.Installed(_record?.Version, _wingetInstalledVersion, _wingetReadFor)
         : _record?.Version;
 
     /// <summary>How a third-party app's installed version stands against the newest (VersionMatch).</summary>
@@ -357,10 +364,15 @@ public sealed class AppItem : INotifyPropertyChanged
         _ => Gray,
     };
 
+    /// <summary>For a third-party app, the very number its update is judged by (ComparedInstalledVersion), so the two never disagree.</summary>
+    private string ShownVersion => _record is null ? "" : Entry.IsThirdParty && _record.Kind != InstallKind.Tool
+        ? VersionUtil.Clean(ComparedInstalledVersion ?? _record.Version)
+        : _record.Version;
+
     public string InstalledVersionText => _record is null ? "—"
         : Entry.SelfUpdates && _record.Kind != InstallKind.Tool
-            ? (_record.Version.Length > 0 ? $"v{_record.Version} (updates itself)" : "Updates itself")
-            : "v" + _record.Version;
+            ? (ShownVersion.Length > 0 ? $"v{ShownVersion} (updates itself)" : "Updates itself")
+            : "v" + ShownVersion;
 
     public string LatestVersionText => _latest is not null ? _latest.Tag :
         _check switch

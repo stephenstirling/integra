@@ -27,6 +27,15 @@ public static class VersionMatch
     public static string? Installed(string? appVersion, string? wingetVersion) =>
         IsPlain(wingetVersion) ? VersionUtil.Clean(wingetVersion!) : appVersion;
 
+    /// <summary>
+    /// As <see cref="Installed(string?, string?)"/>, but winget's reading counts only while Windows still lists the version
+    /// it was read against (<paramref name="wingetReadFor"/>). winget is asked at each update check, while Windows' own list
+    /// is read again whenever it changes: once an app has updated itself (Chrome writes its new version there as soon as
+    /// it has downloaded it), the older winget reading is stale, and the app's own, current version is compared instead.
+    /// </summary>
+    public static string? Installed(string? appVersion, string? wingetVersion, string? wingetReadFor) =>
+        string.Equals(appVersion ?? "", wingetReadFor ?? "", StringComparison.OrdinalIgnoreCase) ? Installed(appVersion, wingetVersion) : appVersion;
+
     /// <summary>A version winget is sure of: numbers only, not "Unknown" and not a range such as "&lt; 2.0".</summary>
     public static bool IsPlain(string? version) =>
         version is { Length: > 0 } && Regex.IsMatch(VersionUtil.Clean(version), @"^\d+(\.\d+){0,3}$");
