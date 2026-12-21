@@ -135,4 +135,4 @@ Release: push a tag such as `v0.2.0` (from `main`); the *Release* workflow build
 
 ## Licence
 
-Source-available under the PolyForm Strict License 1.0.0. See [LICENSE](LICENSE). © 2026 Stephen Stirling.
+MIT. See [LICENSE](LICENSE). © 2026 Stephen Stirling.
