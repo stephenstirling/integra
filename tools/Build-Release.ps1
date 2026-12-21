@@ -38,6 +38,7 @@ Get-ChildItem $stage -Filter *.pdb -File | Remove-Item
 
 $ours = @(Get-ChildItem $stage -File | Where-Object { $_.Name -like 'Integra*.exe' -or $_.Name -like 'Integra*.dll' })
 if (-not ($ours | Where-Object Name -eq 'Integra.exe')) { throw 'Integra.exe was not published.' }
+if (-not (Test-Path (Join-Path $stage 'LICENSE.txt'))) { throw "Integra's LICENSE.txt was not published." }
 
 $cerPath = $null
 $cert = $null
