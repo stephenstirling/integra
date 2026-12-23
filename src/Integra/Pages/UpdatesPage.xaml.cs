@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Integra.Pages;
@@ -12,7 +11,7 @@ namespace Integra.Pages;
 public sealed partial class UpdatesPage : Page
 {
     public SuiteManager Suite => App.Suite;
-    public ImageSource IntegraIcon { get; } = new BitmapImage(new Uri(Path.Combine(AppPaths.AssetsDir, "integra.ico")));
+    public ImageSource? IntegraIcon { get; } = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 40);
 
     public UpdatesPage()
     {

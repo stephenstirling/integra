@@ -870,7 +870,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
             Record(item, kind, fromVersion, record.Version, automatic);
             ForgetAutoFailures(item);
 
-            if (wasRunning)
+            if (wasRunning && !await AppStopper.WaitUntilGoneAsync(previous!.ExeName!, TimeSpan.FromSeconds(15)))
+            {
+                item.ActionError = $"{item.Name} was updated, but another copy of it is still running, so the new one wasn't started. Close that copy, then open {item.Name}.";
+            }
+            else if (wasRunning)
             {
                 try { InstallerService.Open(item.Entry, record, item.Entry.BackgroundLaunchArgs); }
                 catch { /* the update itself succeeded; the app starts again at the next sign-in */ }

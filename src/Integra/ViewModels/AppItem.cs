@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Integra.Models;
 using Integra.Services;
+using Integra.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -34,8 +35,10 @@ public sealed class AppItem : INotifyPropertyChanged
     {
         Entry = entry;
         var logo = IconFinder.Find(entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
-        Icon = logo is not null ? LoadFile(logo) ?? LoadImage(entry.Icon) : LoadImage(entry.Icon);
-        ListIcon = logo is not null ? Icon : LoadImage(entry.Icon.Replace(".png", "-48.png", StringComparison.OrdinalIgnoreCase), fallback: entry.Icon);
+        BitmapImage? At(int size) => (logo is not null ? SharpIcon.FromFile(logo, size) : null) ?? SharpIcon.FromFile(AppPaths.ResolveAsset(entry.Icon), size);
+        Icon = At(DetailIconSize);
+        ListIcon = At(ListIconSize);
+        UpdateIcon = At(UpdateIconSize);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -46,6 +49,10 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Description => Entry.Description;
     public BitmapImage? Icon { get; private set; }
     public BitmapImage? ListIcon { get; private set; }
+    public BitmapImage? UpdateIcon { get; private set; }
+
+    /// <summary>The sizes the pages draw the icons at.</summary>
+    private const int DetailIconSize = 84, ListIconSize = 38, UpdateIconSize = 40;
     public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly || Entry.IsWebOnly ? "Website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
@@ -171,10 +178,16 @@ public sealed class AppItem : INotifyPropertyChanged
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
             using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 256, Windows.Storage.FileProperties.ThumbnailOptions.UseCurrentScale);
             if (thumb is null || thumb.Size == 0) return;
-            var bitmap = new BitmapImage();
-            await bitmap.SetSourceAsync(thumb);
-            Icon = bitmap;
-            ListIcon = bitmap;
+            async Task<BitmapImage> AtAsync(int size)
+            {
+                var bitmap = SharpIcon.At(size);
+                thumb.Seek(0);
+                await bitmap.SetSourceAsync(thumb);
+                return bitmap;
+            }
+            Icon = await AtAsync(DetailIconSize);
+            ListIcon = await AtAsync(ListIconSize);
+            UpdateIcon = await AtAsync(UpdateIconSize);
             Changed();
         }
         catch { /* keep the bundled tile or the neutral icon */ }
@@ -438,21 +451,4 @@ public sealed class AppItem : INotifyPropertyChanged
 
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 
-    private static BitmapImage? LoadFile(string path)
-    {
-        try { return new BitmapImage(new Uri(path)); }
-        catch { return null; }
-    }
-
-    private static BitmapImage? LoadImage(string iconAddress, string? fallback = null)
-    {
-        try
-        {
-            var path = AppPaths.ResolveAsset(iconAddress);
-            if (!File.Exists(path) && fallback is not null) path = AppPaths.ResolveAsset(fallback);
-            if (!File.Exists(path)) return null;
-            return new BitmapImage(new Uri(path));
-        }
-        catch { return null; }
-    }
 }

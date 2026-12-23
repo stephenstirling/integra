@@ -28,8 +28,7 @@ public sealed partial class MainWindow : Window
         var icoPath = Path.Combine(AppPaths.AssetsDir, "integra.ico");
         if (File.Exists(icoPath)) AppWindow.SetIcon(icoPath);
 
-        var png = AppPaths.ResolveAsset("Assets/Apps/integra-48.png");
-        if (File.Exists(png)) HeaderIcon.Source = new BitmapImage(new Uri(png));
+        HeaderIcon.Source = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 24);
 
         // Theme: follow the system until the person picks Light or Dark.
         App.Suite.Settings.Changed += (_, _) => ApplyTheme();
