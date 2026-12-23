@@ -109,6 +109,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void ShowAndFocus()
     {
+        _signInWait.End();
         AppWindow.Show();
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();
@@ -162,6 +163,18 @@ public sealed partial class MainWindow : Window
         Nav.SelectedItem = UpdatesItem;
     }
 
+    // Decided while the window is built, before App uses up the note that reopens the Updates page.
+    private readonly SignInWait _signInWait = SignInWait.For(Environment.GetCommandLineArgs(),
+        SelfUpdateTiming.ReopenOnUpdates(App.Suite.Settings.Current.ReopenOnUpdatesNoteUtc, DateTimeOffset.UtcNow));
+
+    private async Task WaitAtSignInAsync()
+    {
+        if (_signInWait.Length > TimeSpan.Zero)
+            StartupDiagnostics.Write($"Quiet start: update checks wait {_signInWait.Length.TotalSeconds:0} s, or until the window is opened.");
+        await _signInWait.WaitAsync();
+        StartupDiagnostics.Write("Update checks starting.");
+    }
+
     private async Task StartAsync()
     {
         StartupDiagnostics.Write("Main window startup tasks beginning.");
@@ -169,7 +182,7 @@ public sealed partial class MainWindow : Window
         App.Suite.InstallSelf = () => ApplySelfUpdateAsync(automatic: false);
         try
         {
-            await App.Suite.InitializeAsync(DispatcherQueue);
+            await App.Suite.InitializeAsync(DispatcherQueue, WaitAtSignInAsync);
             StartupDiagnostics.Write("Suite initialization completed.");
         }
         catch (Exception ex)
