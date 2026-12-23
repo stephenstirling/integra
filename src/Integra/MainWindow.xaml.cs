@@ -98,14 +98,27 @@ public sealed partial class MainWindow : Window
     /// <summary>Started at sign-in or after a quiet update: the window is never shown; only the tray icon appears.</summary>
     public void StartHidden() => AppWindow.Hide();
 
-    /// <summary>Brings the window back from the tray or the taskbar and puts it in front.</summary>
+    /// <summary>
+    /// Brings the window back from the tray or the taskbar and puts it in front. Activate() alone can leave it behind
+    /// other windows, so it asks Windows directly; that works when the click came to Integra (tray icon, notification)
+    /// or the start that was handed over passed on the right (Program.cs). Otherwise Windows flashes its taskbar button.
+    /// </summary>
     public void ShowAndFocus()
     {
         AppWindow.Show();
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();
         Activate();
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        bool front = SetForegroundWindow(hwnd) || GetForegroundWindow() == hwnd;
+        StartupDiagnostics.Write(front ? "Window shown in front." : "Window shown, but Windows kept it behind other windows.");
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     /// <summary>Opens the built-in update center, including when Integra was already running in the tray.</summary>
     public void ShowUpdates()
