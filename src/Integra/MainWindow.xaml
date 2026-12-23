@@ -11,6 +11,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
+            <!-- After any update of Integra itself: one quiet line, "Updated to 0.5.x", with a link to its release page -->
+            <Grid x:Name="UpdatedLine" Visibility="Collapsed" Padding="16,4,8,4" ColumnSpacing="8"
+                  AutomationProperties.Name="Integra was updated">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="UpdatedText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <HyperlinkButton x:Name="UpdatedWhatsNew" Grid.Column="1" Content="What's new" Padding="4,2" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="&#xE711;" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="10"
+                        Background="Transparent" BorderThickness="0" Padding="8,6" Click="DismissUpdatedLine_Click"
+                        AutomationProperties.Name="Hide this line" ToolTipService.ToolTip="Hide" />
+            </Grid>
             <InfoBar x:Name="SelfUpdateInfoBar" IsOpen="False" IsClosable="False"
                      Severity="Informational" Title="Integra update available" />
             <InfoBar x:Name="CheckProblemBar" IsOpen="False" IsClosable="False" Severity="Warning" />

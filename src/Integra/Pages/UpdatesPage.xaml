@@ -107,7 +107,7 @@
                         <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind Suite.SelfReleaseNotes, Mode=OneWay}" TextWrapping="Wrap"
                                        MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button Grid.Column="2" Content="Update" MinWidth="84" VerticalAlignment="Center"
+                    <Button Grid.Column="2" Content="{x:Bind Suite.SelfUpdateButtonText, Mode=OneWay}" MinWidth="84" VerticalAlignment="Center"
                             IsEnabled="{x:Bind Suite.CanInstallSelfUpdate, Mode=OneWay}" Click="UpdateIntegra_Click" />
                 </Grid>
                 <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"

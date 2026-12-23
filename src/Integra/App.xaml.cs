@@ -72,6 +72,14 @@ public partial class App : Application
             // Apps such as Arca can send users straight to Integra's built-in update center.
             window.ShowUpdates();
         }
+        else if (startArgs.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) &&
+                 SelfUpdateTiming.ReopenOnUpdates(Suite.Settings.Current.ReopenOnUpdatesNoteUtc, DateTimeOffset.UtcNow))
+        {
+            // The installer's restart after an update the person started: back on the Updates page.
+            Suite.Settings.Update(s => s.ReopenOnUpdatesNoteUtc = null);
+            StartupDiagnostics.Write("Started after an update you chose; opening the Updates page.");
+            window.ShowUpdates();
+        }
         else if (startArgs.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
         {
             // Windows sign-in and the installer after a quiet update: stay out of the way.
