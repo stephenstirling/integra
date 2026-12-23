@@ -326,7 +326,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
         });
     }
 
-    public async Task InitializeAsync(DispatcherQueue ui)
+    /// <param name="beforeChecks">Awaited after the app list is shown and before the first update check (the wait at sign-in).</param>
+    public async Task InitializeAsync(DispatcherQueue ui, Func<Task> beforeChecks)
     {
         _ui = ui;
         Activity.Changed += (_, _) => { if (ui.HasThreadAccess) RebuildActivity(); else ui.TryEnqueue(RebuildActivity); };
@@ -347,6 +348,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         _uninstallWatcher = new UninstallWatcher();
         _uninstallWatcher.Changed += (_, _) => _ui?.TryEnqueue(async () => await DetectInstalledAsync());
 
+        await beforeChecks();
         // Latest versions live only in memory, so every launch checks; the interval governs re-checks while open.
         await CheckNowAsync();
         StartupDone = true;
