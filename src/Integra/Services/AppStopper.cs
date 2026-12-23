@@ -51,6 +51,21 @@ public static class AppStopper
         return !IsRunning(exeName);
     }
 
+    /// <summary>
+    /// Waits until no copy of the app is left, so a new version never runs beside the one it replaces (two copies of
+    /// Porta would both hold the Win key and the Start button). False when one is still there after the time limit.
+    /// </summary>
+    public static async Task<bool> WaitUntilGoneAsync(string exeFileName, TimeSpan limit, CancellationToken ct = default)
+    {
+        var watch = Stopwatch.StartNew();
+        while (IsRunning(exeFileName))
+        {
+            if (watch.Elapsed >= limit) return false;
+            await Task.Delay(100, ct).ConfigureAwait(false);
+        }
+        return true;
+    }
+
     internal static bool IsRunning(string exeFileName)
     {
         try
