@@ -20,6 +20,9 @@ public static class Program
     [DllImport("Microsoft.ui.xaml.dll")]
     private static extern void XamlCheckProcessRequirements();
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool AllowSetForegroundWindow(uint processId);
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -40,6 +43,10 @@ public static class Program
             if (!instance.IsCurrent)
             {
                 StartupDiagnostics.Write("A previous Integra instance exists; forwarding activation.");
+                // This copy was started by a click, so Windows lets it come to the front; the running copy may not,
+                // unless it is given that right. Without it, its window opens behind the others.
+                if (!AllowSetForegroundWindow(instance.ProcessId))
+                    StartupDiagnostics.Write($"Couldn't pass the right to come to the front to PID {instance.ProcessId} (error {Marshal.GetLastWin32Error()}).");
                 var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
                 // Redirect on a worker thread; waiting on the STA thread can deadlock.
                 Task.Run(() => instance.RedirectActivationToAsync(activation).AsTask()).Wait();
