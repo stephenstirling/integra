@@ -48,6 +48,13 @@ public sealed class CatalogEntry
     /// </summary>
     public string StopCommand { get; init; } = "";
     /// <summary>
+    /// Portable apps only: run just before Integra deletes the app's folder, so the app can remove what it added to Windows
+    /// ("Porta.exe --uninstall-cleanup" removes its sign-in task). The app's exe plus plain switches, like a stop command.
+    /// </summary>
+    public string UninstallCommand { get; init; } = "";
+    /// <summary>The first version that knows <see cref="UninstallCommand"/>; an older one would just start normally, so it is never run there.</summary>
+    public string UninstallCommandSince { get; init; } = "";
+    /// <summary>
     /// True for apps that run all day (a Start menu replacement, a tray tool). An unattended update may close one with its
     /// stop command and start it again afterwards instead of waiting for the person to quit it. Needs a stop command.
     /// </summary>

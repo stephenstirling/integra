@@ -755,6 +755,7 @@ public sealed class InstallerService
             case InstallKind.Portable:
             {
                 stage("Removing…");
+                await AppUninstallCleanup.RunAsync(entry, record, ct).ConfigureAwait(false);
                 var dir = Path.Combine(AppPaths.Apps, entry.Id);
                 await Task.Run(() => { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }, ct).ConfigureAwait(false);
                 break;

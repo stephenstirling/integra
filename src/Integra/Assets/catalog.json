@@ -22,7 +22,9 @@
     "order": 3,
     "icon": "ms-appx:///Assets/Apps/porta.png",
     "runsInBackground": true,
-    "backgroundLaunchArgs": "--startup"
+    "backgroundLaunchArgs": "--startup",
+    "uninstallCommand": "Porta.exe --uninstall-cleanup",
+    "uninstallCommandSince": "0.5.7"
   },
   {
     "id": "scripta",
