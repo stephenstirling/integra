@@ -1,0 +1,19 @@
+# Suggests library updates once a month, all in one pull request. It only suggests: nothing merges until the owner
+# merges it (auto-merge is off for this repository, and no workflow merges Dependabot's pull requests).
+# Major versions are left out: those are deliberate moves (like a new .NET version), made by hand.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/src/Integra"
+      - "/tests/Integra.Tests"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      libraries:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
