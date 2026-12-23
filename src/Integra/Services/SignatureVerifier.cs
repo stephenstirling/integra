@@ -2,6 +2,9 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using Integra.Models;
 
+// .NET 9+ marks CreateFromSignedFile obsolete, but it has no replacement for reading the signer off a signed file; it still works.
+#pragma warning disable SYSLIB0057
+
 namespace Integra.Services;
 
 /// <summary>

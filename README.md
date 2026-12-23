@@ -11,7 +11,7 @@ Integra is a small Windows app that installs, opens and updates the Stirling sui
 
 - **No account.** No sign-in, no profile, no telemetry.
 - **GitHub Releases is the only source.** Integra installs and updates each app from the latest release of its repository (`stephenstirling/capta`, `porta`, `scripta`, `arca`). Integra also checks its own GitHub Releases for a newer version and can download and install that update.
-- **Windows 10 (1809+) and Windows 11, x64 only.** WinUI 3, .NET 8.
+- **Windows 10 (1809+) and Windows 11, x64 only.** WinUI 3, .NET 10.
 
 ## Download
 
@@ -117,7 +117,7 @@ Integra manages the apps it installed itself. An app already installed another w
 
 ## Build
 
-Requires Windows, Visual Studio 2026 (or 2022 17.8+) with the **.NET desktop** and **Windows application development** workloads, and the .NET 8 SDK.
+Requires Windows, Visual Studio 2026 with the **.NET desktop** and **Windows application development** workloads, and the .NET 10 SDK.
 
 ```
 dotnet build src/Integra/Integra.csproj -c Debug -p:Platform=x64
