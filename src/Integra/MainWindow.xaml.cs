@@ -55,7 +55,11 @@ public sealed partial class MainWindow : Window
             if (App.IsExiting || !App.Suite.Settings.Current.KeepRunningInTray) return;
             args.Cancel = true;
             AppWindow.Hide();
+            // A waiting automatic update installs now that the window is closed, and Integra starts back in the tray.
+            if (_availableSelfUpdate is not null && AutoApplies) DispatcherQueue.TryEnqueue(async () => await TryAutoApplyAsync());
         };
+        SelfUpdateInfoBar.Closed += (_, e) => { if (_showingWait && e.Reason == InfoBarCloseReason.CloseButton) _waitBarHidden = true; };
+        ShowUpdatedLine();
         Closed += (_, _) => { if (!App.IsExiting) App.Quit(); };
 
         // Load the catalog and check GitHub (if due) after the window is up.
@@ -119,6 +123,37 @@ public sealed partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    // ----- "Updated to 0.5.x" -----
+
+    private void ShowUpdatedLine()
+    {
+        var settings = App.Suite.Settings;
+        var line = SelfUpdateTiming.UpdatedLine(settings.Current.LastSeenVersion, AppInfo.Version, settings.StartupDefaultJustApplied);
+        if (line is null)
+        {
+            if (settings.Current.LastSeenVersion != AppInfo.Version) settings.Update(s => s.LastSeenVersion = AppInfo.Version); // a first install
+            return;
+        }
+        StartupDiagnostics.Write($"{line} (last seen {settings.Current.LastSeenVersion ?? "before this was recorded"}).");
+        UpdatedText.Text = line;
+        UpdatedWhatsNew.NavigateUri = new Uri(SelfUpdateTiming.ReleasePage(AppInfo.Version));
+        UpdatedLine.Visibility = Visibility.Visible;
+        // Shown once: counted as seen when the window first comes up, so the next start doesn't say it again.
+        void Seen(object sender, WindowActivatedEventArgs e)
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated) return;
+            Activated -= Seen;
+            settings.Update(s => s.LastSeenVersion = AppInfo.Version);
+        }
+        Activated += Seen;
+    }
+
+    private void DismissUpdatedLine_Click(object sender, RoutedEventArgs e)
+    {
+        UpdatedLine.Visibility = Visibility.Collapsed;
+        App.Suite.Settings.Update(s => s.LastSeenVersion = AppInfo.Version);
+    }
 
     /// <summary>Opens the built-in update center, including when Integra was already running in the tray.</summary>
     public void ShowUpdates()
@@ -224,6 +259,7 @@ public sealed partial class MainWindow : Window
     private void ShowManualOffer()
     {
         var update = _availableSelfUpdate!;
+        NotWaiting();
         SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
         SelfUpdateInfoBar.Title = $"Integra {update.Release.Version} is available";
         SelfUpdateInfoBar.Message = $"You're running {AppInfo.Version}. Download and verify the official GitHub installer, then install it.";
@@ -235,6 +271,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowError(string title, string message, bool offerRetry = false)
     {
+        NotWaiting();
         SelfUpdateInfoBar.Severity = InfoBarSeverity.Error;
         SelfUpdateInfoBar.Title = title;
         SelfUpdateInfoBar.Message = message;
@@ -272,21 +309,69 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (App.Suite.IsBusy)
+        // With the tray off, closing the window ends Integra, so there is no close to wait for.
+        bool windowOpen = AppWindow.IsVisible && App.Suite.Settings.Current.KeepRunningInTray;
+        var now = DateTimeOffset.UtcNow;
+        switch (SelfUpdateTiming.Decide(windowOpen, App.Suite.IsBusy, _waitingSince, now))
         {
-            SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
-            SelfUpdateInfoBar.Title = $"Integra {update.Release.Version} will install when updates finish";
-            SelfUpdateInfoBar.Message = "Integra is busy installing apps and will restart afterwards.";
-            SelfUpdateInfoBar.ActionButton = null;
-            SelfUpdateInfoBar.IsOpen = true;
-            return;
+            case SelfUpdateStep.WaitForInstalls:
+                NotWaiting();
+                SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
+                SelfUpdateInfoBar.Title = $"Integra {update.Release.Version} will install when updates finish";
+                SelfUpdateInfoBar.Message = windowOpen
+                    ? "An install is running. After it, Integra's update installs when you close this window."
+                    : "Integra is busy installing apps and will restart afterwards.";
+                SelfUpdateInfoBar.ActionButton = null;
+                SelfUpdateInfoBar.IsOpen = true;
+                return;
+            case SelfUpdateStep.WaitForWindow:
+                if (_waitingSince is null) StartupDiagnostics.Write($"Self-update: Integra {update.Release.Version} waits until the window is closed.");
+                _waitingSince ??= now;
+                ShowWaiting(update, offeredAgain: false);
+                return;
+            case SelfUpdateStep.OfferAgain:
+                StartupDiagnostics.Write($"Self-update: Integra {update.Release.Version} has waited {SelfUpdateTiming.OfferAgainAfter.TotalDays:0} days for the window to close; offering it again.");
+                _waitingSince = now; // and again after as long, if it's still open
+                _waitBarHidden = false;
+                ShowWaiting(update, offeredAgain: true);
+                return;
         }
 
+        _waitingSince = null;
+        NotWaiting();
         SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
         SelfUpdateInfoBar.Title = $"Updating Integra to {update.Release.Version}";
         SelfUpdateInfoBar.ActionButton = null;
         SelfUpdateInfoBar.IsOpen = true;
         await ApplySelfUpdateAsync(automatic: true);
+    }
+
+    private DateTimeOffset? _waitingSince;
+    private bool _showingWait;
+    private bool _waitBarHidden;
+
+    /// <summary>"Installs when you close this window", with "Install now". Its ✕ hides it until it's offered again.</summary>
+    private void ShowWaiting(IntegraUpdate update, bool offeredAgain)
+    {
+        _showingWait = true;
+        App.Suite.SelfUpdateWaiting = true;
+        SelfUpdateInfoBar.Severity = InfoBarSeverity.Informational;
+        SelfUpdateInfoBar.Title = offeredAgain
+            ? $"Integra {update.Release.Version} has been waiting {SelfUpdateTiming.OfferAgainAfter.TotalDays:0} days"
+            : $"Integra {update.Release.Version} is ready";
+        SelfUpdateInfoBar.Message = SelfUpdateTiming.WaitingMessage;
+        var button = new Button { Content = "Install now" };
+        button.Click += SelfUpdate_Click;
+        SelfUpdateInfoBar.ActionButton = button;
+        SelfUpdateInfoBar.IsClosable = true;
+        if (!_waitBarHidden) SelfUpdateInfoBar.IsOpen = true;
+    }
+
+    private void NotWaiting()
+    {
+        _showingWait = false;
+        App.Suite.SelfUpdateWaiting = false;
+        SelfUpdateInfoBar.IsClosable = false;
     }
 
     private async void SelfUpdate_Click(object sender, RoutedEventArgs e)
@@ -307,6 +392,8 @@ public sealed partial class MainWindow : Window
         }
 
         _selfUpdating = true;
+        _waitingSince = null;
+        NotWaiting();
         StartupDiagnostics.Write($"Self-update: installing Integra {update.Release.Version} ({(automatic ? "automatic" : "chosen by the user")}).");
         try
         {
@@ -316,6 +403,8 @@ public sealed partial class MainWindow : Window
             var installer = await _selfUpdate.DownloadInstallerAsync(update, progress);
             SelfUpdateInfoBar.Message = "Verified. Starting the Integra installer…";
 
+            // An update the person started opens again on the Updates page; an automatic one starts back in the tray.
+            App.Suite.Settings.Update(s => s.ReopenOnUpdatesNoteUtc = automatic ? null : DateTimeOffset.UtcNow);
             Process.Start(new ProcessStartInfo
             {
                 FileName = installer,
@@ -329,6 +418,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _selfUpdating = false;
+            if (App.Suite.Settings.Current.ReopenOnUpdatesNoteUtc is not null) App.Suite.Settings.Update(s => s.ReopenOnUpdatesNoteUtc = null);
             StartupDiagnostics.Write($"Self-update of Integra {update.Release.Version} failed ({ex.GetType().Name}): {ex.Message}");
             if (automatic) _backoff.RecordFailure(update.Release.Version, DateTimeOffset.UtcNow);
             var reason = ex is UserFacingException ? ex.Message : "The installer couldn't be downloaded or started. Integra is still running.";

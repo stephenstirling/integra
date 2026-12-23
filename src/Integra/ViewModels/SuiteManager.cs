@@ -246,7 +246,15 @@ public sealed class SuiteManager : INotifyPropertyChanged
     public bool HasSelfUpdate => _selfUpdate is not null;
     public bool CanInstallSelfUpdate => _selfUpdate is not null && !_installingSelf;
     public string SelfUpdateTitle => _selfUpdate is null ? "" : $"{AppInfo.Name} {_selfUpdate.Release.Version}";
-    public string SelfUpdateSummary => _selfUpdate is null ? "" : $"You have {AppInfo.Version}. Integra closes, installs the update and opens again.";
+    public string SelfUpdateSummary => _selfUpdate is null ? "" : _selfUpdateWaiting
+        ? $"You have {AppInfo.Version}. {SelfUpdateTiming.WaitingMessage}"
+        : $"You have {AppInfo.Version}. Integra closes, installs the update and opens again.";
+    public string SelfUpdateButtonText => _selfUpdateWaiting ? "Install now" : "Update";
+
+    private bool _selfUpdateWaiting;
+
+    /// <summary>An automatic update is waiting for the window to close (set by the main window).</summary>
+    public bool SelfUpdateWaiting { get => _selfUpdateWaiting; set { if (_selfUpdateWaiting == value) return; _selfUpdateWaiting = value; Notify(); } }
     public string SelfReleaseNotes => _selfUpdate?.Release.Body ?? "";
     public Uri? SelfReleaseUri => Uri.TryCreate(_selfUpdate?.Release.HtmlUrl, UriKind.Absolute, out var u) ? u : null;
 

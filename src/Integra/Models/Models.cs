@@ -233,6 +233,10 @@ public sealed class AppSettings
     public bool AutoUpdateDefaultApplied { get; set; }
     /// <summary>Install a newer Integra by itself when one is published (installed copies only, never a build folder).</summary>
     public bool AutoUpdateIntegra { get; set; } = true;
+    /// <summary>The Integra version last seen in its window, for the "Updated to x.y.z" line (SelfUpdateTiming).</summary>
+    public string? LastSeenVersion { get; set; }
+    /// <summary>Set just before an update the person started: the restart after it opens on the Updates page.</summary>
+    public DateTimeOffset? ReopenOnUpdatesNoteUtc { get; set; }
     /// <summary>12 or 24.</summary>
     public int CheckIntervalHours { get; set; } = 24;
     /// <summary>False hides the third-party section and skips checking those repositories.</summary>
