@@ -11,7 +11,7 @@ namespace Integra.Pages;
 public sealed partial class UpdatesPage : Page
 {
     public SuiteManager Suite => App.Suite;
-    public ImageSource? IntegraIcon { get; } = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 40);
+    public ImageSource? IntegraIcon { get; } = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 48);
 
     public UpdatesPage()
     {

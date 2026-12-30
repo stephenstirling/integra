@@ -39,5 +39,9 @@ Nothing here is legal advice.
 
 Once a third-party app is installed or found on the PC, Integra shows the icon of its own program file (read from the
 installed copy through Windows) in place of the neutral tile. Order of preference: a file in
-`%LOCALAPPDATA%\Integra\Icons`, a bundled logo (VLC only), the installed app's own icon, the neutral icon. Apps whose
-registration doesn't point at an `.exe` (Discord's points at an icon file) keep the neutral icon.
+`%LOCALAPPDATA%\Integra\Icons`, a bundled logo (VLC only), the installed app's own icon, the neutral icon. A logo file
+under 256 pixels gives way to the installed app's own icon when that one is larger. The icon is read again each time Integra
+starts and is never saved or sent anywhere.
+
+Logos keep their own shapes and colours. A square picture's corners are rounded where it is drawn, and white corners left
+around a logo are cleared. A logo that would disappear into the row gets a plain grey tile behind it.
