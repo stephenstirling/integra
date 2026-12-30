@@ -166,7 +166,7 @@ public sealed class InstallRecord
     public string AssetName { get; set; } = "";
     /// <summary>Portable apps released with an integra-app.json: how to close this installed version (e.g. "Porta.exe --quit"). Null when its release had none.</summary>
     public string? StopCommand { get; set; }
-    /// <summary>Portable apps released with an integra-app.json: the certificate thumbprint the exe was verified against.</summary>
+    /// <summary>Apps released with an integra-app.json: the certificate thumbprint the portable exe or the setup was verified against.</summary>
     /// <summary>Set when winget installed this app, so Uninstall goes through winget too.</summary>
     public string? WingetId { get; set; }
     /// <summary>Tool apps: the switches that repair the patch (for example after the target program updated).</summary>
