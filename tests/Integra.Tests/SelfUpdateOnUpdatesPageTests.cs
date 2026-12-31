@@ -27,7 +27,7 @@ public class SelfUpdateOnUpdatesPageTests
     {
         var window = RepoFile("src/Integra/MainWindow.xaml.cs");
         Assert.Contains("App.Suite.CheckSelf = () => _selfUpdating ? Task.CompletedTask : CheckSelfUpdateAsync();", window);
-        Assert.Contains("App.Suite.InstallSelf = () => ApplySelfUpdateAsync(automatic: false);", window);
+        Assert.Contains("return ApplySelfUpdateAsync(automatic: false);", window);
         Assert.Contains("App.Suite.SelfUpdate = _availableSelfUpdate;", window);
     }
 

@@ -18,5 +18,6 @@ public sealed class VersionHistoryItem
     public string Name => App.Name;
     public string VersionText => $"v{Version.Version}{(IsCurrent ? " · current" : "")} · installed {Version.InstalledAt.ToLocalTime():g}";
     public string ActionText => IsCurrent ? "Current" : "Roll back";
+    public string RollbackReason => Integra.Services.ButtonReasons.RollBack(IsCurrent, !string.IsNullOrWhiteSpace(Version.SignerThumbprint), File.Exists(Version.Path));
     public bool CanRollback => !IsCurrent && !string.IsNullOrWhiteSpace(Version.SignerThumbprint) && File.Exists(Version.Path);
 }

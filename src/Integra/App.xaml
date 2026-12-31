@@ -7,7 +7,58 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary>
+                    <!-- Switches, progress, selection. In high contrast only the bar is ours; the rest stay Windows' own. Accent.cs gives it Integra's or Windows' accent color in dark and light mode. -->
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="IntegraMarkBrush" Color="#5F8BF0" />
+                            <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOn" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOnPointerOver" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOnPressed" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="NavigationViewSelectionIndicatorForeground" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorPointerOverBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorPressedBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ComboBoxItemPillFillBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ProgressBarForeground" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ProgressRingForegroundThemeBrush" ResourceKey="IntegraMarkBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="IntegraMarkBrush" Color="#3B6FE0" />
+                            <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOn" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOnPointerOver" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ToggleSwitchStrokeOnPressed" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="NavigationViewSelectionIndicatorForeground" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorPointerOverBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ListViewItemSelectionIndicatorPressedBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ComboBoxItemPillFillBrush" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ProgressBarForeground" ResourceKey="IntegraMarkBrush" />
+                            <StaticResource x:Key="ProgressRingForegroundThemeBrush" ResourceKey="IntegraMarkBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast"><SolidColorBrush x:Key="IntegraMarkBrush" Color="{ThemeResource SystemColorHighlightColor}" /></ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- A card in the details panel and in Settings. -->
+            <Style x:Key="IntegraCard" TargetType="Grid">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="16,12" />
+            </Style>
+            <Style x:Key="IntegraQuietCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

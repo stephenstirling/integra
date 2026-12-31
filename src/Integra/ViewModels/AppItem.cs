@@ -25,7 +25,6 @@ public sealed class AppItem : INotifyPropertyChanged
     private static readonly SolidColorBrush Gray = new(Color.FromArgb(0x40, 0x80, 0x80, 0x80));
     private static readonly SolidColorBrush Green = new(Color.FromArgb(0x40, 0x2E, 0xA0, 0x43));
     private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
-    private static readonly SolidColorBrush Blue = new(Color.FromArgb(0x40, 0x00, 0x78, 0xD4));
     private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
     private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0x24, 0x80, 0x80, 0x80));
     private static readonly SolidColorBrush UnselectedRow = new(Colors.Transparent);
@@ -60,7 +59,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string ThirdPartyNotice =>
         $"{Name} is made by {PublisherText}, not by Stephen Stirling. " + HowItIsInstalled +
         " Integra doesn't review, support or vouch for the app." +
-        (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "") +
+        (Entry.License.Length > 0 ? $" License: {Entry.License}." : "") +
         (Entry.Warning.Length > 0 ? " " + Entry.Warning : "");
 
     private string HowItIsInstalled
@@ -350,7 +349,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public bool IsDetected => _record?.IsDetected == true;
     public string DetectedNote => IsDetected
-        ? "Found on this PC, installed outside Integra. Integra can check for newer versions and update it; it only changes this copy when you click Update."
+        ? "Installed outside Integra, so its dates aren't known. Integra only changes this copy when you click Update."
         : "";
 
     public AppStatus Status =>
@@ -374,7 +373,6 @@ public sealed class AppItem : INotifyPropertyChanged
     {
         AppStatus.Installed => Green,
         AppStatus.UpdateAvailable or AppStatus.NeedsRepair => Amber,
-        AppStatus.Working => Blue,
         AppStatus.Error => Red,
         _ => Gray,
     };
@@ -393,22 +391,81 @@ public sealed class AppItem : INotifyPropertyChanged
         _check switch
         {
             // GitHub answers a private repository the same way as one with no releases, so without a token say both.
-            CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > Private repositories",
+            CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > GitHub access",
             CheckState.NoRelease => "No release published yet",
-            CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > Private repositories",
+            CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > GitHub access",
             CheckState.Failed => _checkError is { Length: > 0 } why ? "Couldn't check: " + why : "Couldn't check",
             _ => "Not checked yet",
         };
 
     public string PathText => _record switch
     {
-        null => "—",
-        { Kind: InstallKind.Installer, Path: { Length: > 0 } p } r when r.IsDetected => p,
-        { Kind: InstallKind.Installer } => "Installed by its own setup (see Windows Settings > Apps)",
-        { Kind: InstallKind.Msix } r => (r.Path is { Length: > 0 } p ? p : "Windows app package"),
-        var r => r.Path ?? "—",
+        null => "",
+        var r => r.Path ?? "",
     };
-    public bool CanCopyPath => _record is not null && PathText != "—";
+    public bool HasPath => PathText.Length > 0;
+
+    // ----- the details panel -----
+
+    public bool IsInstalled => _record is not null;
+
+    private DateTimeOffset? _firstInstalled;
+    private bool _automaticUpdates;
+    private string _recentActivity = "";
+
+    /// <summary>What the panel needs from the activity list and the settings; set by SuiteManager.</summary>
+    public void SetDetails(DateTimeOffset? firstInstalled, bool automaticUpdates, string recentActivity)
+    {
+        if (_firstInstalled == firstInstalled && _automaticUpdates == automaticUpdates && _recentActivity == recentActivity) return;
+        (_firstInstalled, _automaticUpdates, _recentActivity) = (firstInstalled, automaticUpdates, recentActivity);
+        Changed();
+    }
+
+    public string RecentActivity => _recentActivity;
+    public bool HasRecentActivity => _recentActivity.Length > 0;
+
+    private IReadOnlyList<Fact> _facts = Array.Empty<Fact>();
+
+    /// <summary>Only what Integra knows. The same list as before while nothing in it changed, so the panel isn't rebuilt.</summary>
+    public IReadOnlyList<Fact> Facts
+    {
+        get
+        {
+            var facts = new List<Fact>();
+            if (_record is not null && ShownVersion.Length > 0) facts.Add(new("Installed version", ShownVersion.TrimStart('v', 'V')));
+            facts.Add(new("Latest version", _latest is null ? LatestVersionText : _latest.Version.TrimStart('v', 'V')));
+            if (PublisherText.Length > 0) facts.Add(new("Publisher", IsThirdParty ? PublisherText + " · third party" : PublisherName));
+            if (_record is not null && _record.Kind != InstallKind.Tool)
+                facts.Add(new("Updates handled by", AppFacts.UpdatesHandledBy(_isKept, Entry.SelfUpdates, IsThirdParty ? _autoUpdateOn : _automaticUpdates && !IsDetected)));
+            if (_firstInstalled is { } first) facts.Add(new("Installed on", AppFacts.Day(first)));
+            if (AppFacts.LastUpdated(_record, _firstInstalled) is { } last) facts.Add(new("Last updated", AppFacts.Day(last)));
+            if (!facts.SequenceEqual(_facts)) _facts = facts;
+            return _facts;
+        }
+    }
+
+    /// <summary>Stephen Stirling's apps name the GitHub account as their owner; the panel shows the person.</summary>
+    private string PublisherName => Entry.Publisher.Length > 0 ? Entry.Publisher
+        : Entry.Owner.Equals("stephenstirling", StringComparison.OrdinalIgnoreCase) ? "Stephen Stirling" : Entry.Owner;
+
+    public bool HasNews => _latest is not null && (HasReleaseNotes || HasReleaseLink);
+    public string NewsTitle => _latest is null ? "" : $"New in {_latest.Version.TrimStart('v', 'V')}";
+
+    /// <summary>Open is the main button of an installed app with nothing waiting; otherwise the install or update is.</summary>
+    public bool OpenIsMain => _record is not null && _record.Kind != InstallKind.Tool && !HasWaitingUpdate;
+    public bool OpenIsSecond => _record is not null && _record.Kind != InstallKind.Tool && HasWaitingUpdate;
+    public Style PrimaryStyle => (Style)Application.Current.Resources[OpenIsMain ? "DefaultButtonStyle" : "AccentButtonStyle"];
+    public string DetailPrimaryText => UpdateAvailable && !MustCloseFirst && !CanRestartToFinish ? $"Update to {_latest!.Version.TrimStart('v', 'V')}" : PrimaryText;
+
+    // ----- why a button can't be used (ButtonReasons) -----
+
+    public string PrimaryReason => ButtonReasons.Primary(CanPrimary, _busy, _record is not null, CantCompareVersions, Entry.SelfUpdates, SelfState == SelfUpdateState.Unknown);
+    public string OpenReason => ButtonReasons.Open(CanOpen, _busy, _record is not null);
+    public string UninstallReason => ButtonReasons.Remove(CanUninstall, _busy);
+    public string RemoveReason => ButtonReasons.Remove(CanRemoveFromList, _busy);
+    public string KeepReason => ButtonReasons.Keep(CanKeepFromUpdates, _busy);
+    public string ListActionReason => ListActionEnabled ? "" : _record is null ? PrimaryReason : OpenReason;
+    public string ReleaseReason => _releasing ? "The release is being started." : "";
 
     public string BusyLabel => !_busy ? "" : _progress >= 0 ? $"{_busyText.TrimEnd('…', '.', ' ')}… {Math.Round(_progress * 100)}%" : _busyText;
     public bool ProgressVisible => _busy;

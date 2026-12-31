@@ -3,107 +3,133 @@
     x:Class="Integra.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Loaded="Page_Loaded">
+    xmlns:shell="using:Integra.Shell"
+    KeyboardAcceleratorPlacementMode="Hidden"
+    Loaded="Page_Loaded" SizeChanged="Page_SizeChanged">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Find_Invoked" />
+    </Page.KeyboardAccelerators>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Background="Transparent">
-        <StackPanel Spacing="22" Padding="32,24,32,32" MaxWidth="640" HorizontalAlignment="Left">
-            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SideColumn" Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <StackPanel Spacing="6">
-                <TextBlock Text="Theme" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ComboBox x:Name="ThemeBox" MinWidth="200" SelectionChanged="ThemeBox_SelectionChanged" AutomationProperties.Name="Theme">
-                    <ComboBoxItem Content="System" />
-                    <ComboBoxItem Content="Light" />
-                    <ComboBoxItem Content="Dark" />
-                </ComboBox>
-            </StackPanel>
+        <ListView x:Name="Sections" Grid.RowSpan="2" Padding="8,16,4,16" SelectionMode="Single" SelectionChanged="Sections_SelectionChanged"
+                  AutomationProperties.Name="Settings sections" />
+        <Border Grid.RowSpan="2" HorizontalAlignment="Right" Width="1" x:Name="SideLine" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-            <StackPanel Spacing="6">
-                <TextBlock Text="Updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch x:Name="AutoSelfSwitch" Header="Update Integra automatically"
-                              OnContent="On" OffContent="Off" Toggled="AutoSelfSwitch_Toggled" />
-                <TextBlock Text="Downloads the official installer from GitHub, checks its SHA-256, checks it is signed by the same certificate as this copy of Integra, installs it quietly and restarts Integra minimized. On by default. It waits until Integra has finished any install or update, and after a failure it waits longer before trying again. Copies run from a build folder are never updated this way."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                <ToggleSwitch x:Name="AutoSwitch" Header="Automatically keep apps up to date"
-                              OnContent="On" OffContent="Off" Toggled="AutoSwitch_Toggled" />
-                <TextBlock Text="When this is off, Integra only tells you that an update exists. When it is on, an app that is running is skipped and updated after you close it; Integra never closes an app for an automatic update, except background apps such as Porta that it can close cleanly and start again. Apps that need their own setup wizard, and apps Integra only detected, are never updated without you."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                <ComboBox x:Name="IntervalBox" Header="Check for updates every" MinWidth="200" Margin="0,8,0,0"
-                          SelectionChanged="IntervalBox_SelectionChanged">
-                    <ComboBoxItem Content="12 hours" />
-                    <ComboBoxItem Content="24 hours" />
-                </ComboBox>
-                <ToggleSwitch x:Name="WindowSwitch" Header="Only install automatic updates at certain times" Margin="0,8,0,0"
-                              OnContent="On" OffContent="Off" Toggled="WindowSwitch_Toggled" />
-                <StackPanel x:Name="WindowHours" Orientation="Horizontal" Spacing="8">
-                    <ComboBox x:Name="WindowStartBox" Header="From" MinWidth="120" SelectionChanged="WindowHours_SelectionChanged" />
-                    <ComboBox x:Name="WindowEndBox" Header="Until" MinWidth="120" SelectionChanged="WindowHours_SelectionChanged" />
-                </StackPanel>
-                <ToggleSwitch x:Name="MeteredSwitch" Header="Wait for a connection that isn't metered"
-                              OnContent="On" OffContent="Off" Toggled="MeteredSwitch_Toggled" />
-                <TextBlock Text="Applies to automatic updates of your apps and of Integra. Checking for updates still happens at any time; updates you start yourself are never held back. A connection is metered when Windows says so: a phone hotspot, or a network you set as metered in Windows Settings > Network &amp; internet. Overnight hours such as 1 AM until 6 AM work too. Integra has to be running then (it keeps running in the notification area)."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-            </StackPanel>
-
-            <StackPanel Spacing="6">
-                <TextBlock Text="Windows startup" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch x:Name="StartupSwitch" Header="Start Integra with Windows"
-                              OnContent="On" OffContent="Off" Toggled="StartupSwitch_Toggled" />
-                <ToggleSwitch x:Name="MinimizedSwitch" Header="Start minimized"
-                              OnContent="On" OffContent="Off" Toggled="MinimizedSwitch_Toggled" />
-                <ToggleSwitch x:Name="TraySwitch" Header="Keep running in the notification area when closed"
-                              OnContent="On" OffContent="Off" Toggled="TraySwitch_Toggled" />
-                <ToggleSwitch x:Name="NotifySwitch" Header="Show Windows notifications"
-                              OnContent="On" OffContent="Off" Toggled="NotifySwitch_Toggled" />
-                <TextBlock Text="These options apply to your Windows account only. Start minimized affects Windows logon launches, not manual launches. With the notification-area option on (the default), closing the window leaves Integra's icon by the clock so automatic updates and checks keep going; right-click the icon to check, update or exit. Notifications say when an update needs you, when automatic updates finished or failed, and when an app needs repair, once each."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                <TextBlock x:Name="StartupStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-            </StackPanel>
-
-            <StackPanel Spacing="6">
-                <TextBlock Text="Diagnostics" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock Text="If Integra fails to start, or a forwarded launch or notification is not handled, the local startup log records what happened. It stays on this PC and does not include command-line arguments or credentials." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                <Button Content="Open startup log" Click="OpenStartupLog_Click" HorizontalAlignment="Left" />
-                <TextBlock x:Name="DiagnosticsStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-            </StackPanel>
-
-            <StackPanel Spacing="6">
-                <TextBlock Text="Third-party apps" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ToggleSwitch x:Name="ThirdPartySwitch" Header="Show third-party apps"
-                              OnContent="On" OffContent="Off" Toggled="ThirdPartySwitch_Toggled" />
-                <TextBlock Text="Apps made by other people, listed separately and clearly marked. Integra asks before the first install, and updates them by itself only if you turn that on below. Turning this off hides them and stops Integra checking their repositories."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                <ToggleSwitch x:Name="AutoThirdPartySwitch" Header="Update third-party apps automatically"
-                              OnContent="On" OffContent="Off" Toggled="AutoThirdPartySwitch_Toggled" />
-                <TextBlock Text="Off by default. Turning it on lets Integra accept each app's installer terms (its licence and winget's source agreement) for you, silently, every time it updates one. Updates run with winget during the regular check, only while the app isn't running: Integra never closes an app, and a running one is tried again at the next check or the next sign-in. An app that has already downloaded its own update (Discord, Chrome) finishes it the next time it starts; Integra doesn't restart it. Apps installed for all users need an administrator prompt, so you update those yourself: the Updates page's &quot;Update all-users apps&quot; button does them all with one prompt. Updates wait on a metered connection and while battery saver is on. A failed update is tried again at most once a day, and after 3 failures it stops and shows on the Updates page. Each app's details page has its own switch."
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-            </StackPanel>
-
-            <StackPanel Spacing="6">
-                <TextBlock Text="Private repositories" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"
-                           Text="To install and update an app whose GitHub repository is private, paste a GitHub fine-grained access token. Create it at github.com/settings/personal-access-tokens with access to only your apps' repositories and the permission Contents: Read-only. To use Release now on the Updates page, also give it Actions: Read and write; without that, Release now opens the release page on GitHub instead. The token is stored encrypted for your Windows account and is sent only to api.github.com, only for Stephen Stirling's apps, never for third-party apps." />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PasswordBox x:Name="TokenBox" Width="360" PlaceholderText="GitHub access token" AutomationProperties.Name="GitHub access token" />
-                    <Button Content="Save" Click="SaveToken_Click" />
-                    <Button x:Name="RemoveTokenButton" Content="Remove" Click="RemoveToken_Click" />
-                </StackPanel>
-                <TextBlock x:Name="TokenStatus" Style="{StaticResource CaptionTextBlockStyle}" />
-            </StackPanel>
-
-            <StackPanel Spacing="6">
-                <TextBlock Text="Privacy" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock TextWrapping="Wrap"
-                           Text="Integra has no account, no sign-in and no telemetry. It contacts GitHub to check releases for the apps listed here (including third-party apps, if shown) and to check for Integra's own latest stable release at startup. It downloads app updates you choose and, when you choose Download and install, the verified Integra installer. Nothing about you or your PC is sent, apart from the app name in the request header and, if you saved one, your GitHub access token (to api.github.com only). Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
-            </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock x:Name="VersionText" />
-                <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="Integra is independent and isn't affiliated with the makers of third-party apps. Their names and logos belong to their owners and appear only to identify the app." />
-                <HyperlinkButton Content="Integra on GitHub" NavigateUri="https://github.com/stephenstirling/integra" Padding="0" />
-            </StackPanel>
+        <!-- The search box stays in place; only the settings below it scroll. -->
+        <Grid Grid.Column="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="764" /></Grid.ColumnDefinitions>
+        <StackPanel Padding="24,18,20,12" Spacing="10" x:Name="TopArea">
+            <!-- In a narrow window this list replaces the one on the left. -->
+            <ComboBox x:Name="SectionBox" Visibility="Collapsed" HorizontalAlignment="Stretch" SelectionChanged="SectionBox_SelectionChanged"
+                      AutomationProperties.Name="Settings section" />
+            <Grid>
+                <TextBox x:Name="SearchBox" PlaceholderText="Search settings" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"
+                         AutomationProperties.Name="Search settings" />
+                <TextBlock x:Name="SearchKeys" Text="Ctrl+F" Style="{StaticResource IntegraQuietCaption}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           Margin="0,0,12,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+            </Grid>
+            <TextBlock x:Name="SearchSummary" Visibility="Collapsed" Style="{StaticResource IntegraQuietCaption}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
-    </ScrollViewer>
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="Transparent">
+            <!-- A column with a largest width keeps the settings beside the menu; MaxWidth alone would center them. -->
+            <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="764" /></Grid.ColumnDefinitions>
+            <StackPanel x:Name="SectionStack" Spacing="22" Padding="24,6,20,28">
+                    <StackPanel Spacing="6" Tag="Appearance">
+                        <TextBlock Text="Appearance" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="Mode" About="Follow Windows, or always light or dark." Words="theme night system">
+                            <ComboBox x:Name="ThemeBox" MinWidth="170" SelectionChanged="ThemeBox_SelectionChanged"><ComboBoxItem Content="Follow Windows" /><ComboBoxItem Content="Light" /><ComboBoxItem Content="Dark" /></ComboBox>
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Accent color" About="Used for the main buttons, switches, links and the selected app. Green, amber and red keep their own meaning and never change." Words="blue">
+                            <ComboBox x:Name="AccentBox" MinWidth="170" SelectionChanged="AccentBox_SelectionChanged"><ComboBoxItem Content="Integra's color" /><ComboBoxItem Content="Windows accent" /></ComboBox>
+                        </shell:SettingLine>
+                    </StackPanel>
+                    <StackPanel Spacing="6" Tag="Updates">
+                        <TextBlock Text="Updates" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="Keep apps up to date automatically" About="When this is off, Integra only tells you about updates. When it is on, a running app is left alone and updated after you close it, except ones such as Porta that Integra can close and restart cleanly. Apps with their own setup wizard, and apps installed outside Integra, are never updated without you.">
+                            <ToggleSwitch x:Name="AutoSwitch" OnContent="On" OffContent="Off" Toggled="AutoSwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Update Integra automatically" About="Only the official release from GitHub, after checking its SHA-256 and its signature. Integra restarts quietly, waits until other installs have finished, and waits longer after a failure.">
+                            <ToggleSwitch x:Name="AutoSelfSwitch" OnContent="On" OffContent="Off" Toggled="AutoSelfSwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Check for updates every" Words="interval how often">
+                            <ComboBox x:Name="IntervalBox" MinWidth="170" SelectionChanged="IntervalBox_SelectionChanged"><ComboBoxItem Content="12 hours" /><ComboBoxItem Content="24 hours" /></ComboBox>
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Only install automatic updates at certain times" About="For your apps and Integra. Integra has to be running then. Updates you start yourself are never held back." Words="hours night schedule">
+                            <ToggleSwitch x:Name="WindowSwitch" OnContent="On" OffContent="Off" Toggled="WindowSwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Between" About="Overnight hours such as 1 AM until 6 AM work too." Words="from until hours schedule" x:Name="WindowHours">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ComboBox x:Name="WindowStartBox" MinWidth="100" SelectionChanged="WindowHours_SelectionChanged" AutomationProperties.Name="From" />
+                                <TextBlock Text="and" VerticalAlignment="Center" />
+                                <ComboBox x:Name="WindowEndBox" MinWidth="100" SelectionChanged="WindowHours_SelectionChanged" AutomationProperties.Name="Until" />
+                            </StackPanel>
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Wait for a connection that isn't metered" About="For automatic updates only. A connection is metered when Windows says so: a phone hotspot, or a network you set as metered in Windows Settings &gt; Network &amp; internet.">
+                            <ToggleSwitch x:Name="MeteredSwitch" OnContent="On" OffContent="Off" Toggled="MeteredSwitch_Toggled" />
+                        </shell:SettingLine>
+                    </StackPanel>
+                    <StackPanel Spacing="6" Tag="Startup and notifications">
+                        <TextBlock Text="Startup and notifications" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="Start Integra with Windows" About="For your Windows account only." Words="sign in logon">
+                            <ToggleSwitch x:Name="StartupSwitch" OnContent="On" OffContent="Off" Toggled="StartupSwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Start minimized" About="Only when Windows starts it, not when you open it yourself.">
+                            <ToggleSwitch x:Name="MinimizedSwitch" OnContent="On" OffContent="Off" Toggled="MinimizedSwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Keep running in the notification area when closed" About="Closing the window leaves the icon by the clock, so automatic updates keep going. Right-click it to check, update or exit." Words="tray background">
+                            <ToggleSwitch x:Name="TraySwitch" OnContent="On" OffContent="Off" Toggled="TraySwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Show Windows notifications" About="When an update needs you, when automatic updates finished or failed, and when an app needs repair, once each.">
+                            <ToggleSwitch x:Name="NotifySwitch" OnContent="On" OffContent="Off" Toggled="NotifySwitch_Toggled" />
+                        </shell:SettingLine>
+                        <TextBlock x:Name="StartupStatus" Style="{StaticResource IntegraQuietCaption}" />
+                    </StackPanel>
+                    <StackPanel Spacing="6" Tag="Third-party apps">
+                        <TextBlock Text="Third-party apps" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="Show third-party apps" About="Apps made by other people, listed separately and clearly marked. Integra asks before the first install. Turning this off hides them and stops Integra checking their repositories.">
+                            <ToggleSwitch x:Name="ThirdPartySwitch" OnContent="On" OffContent="Off" Toggled="ThirdPartySwitch_Toggled" />
+                        </shell:SettingLine>
+                        <shell:SettingLine Title="Update third-party apps automatically" About="Off by default. Turning it on lets Integra accept each app's installer terms (its license and winget's source agreement) for you, silently, every time it updates one. Updates run with winget during the regular check, only while the app isn't running: Integra never closes an app, and a running one is tried again at the next check or the next sign-in. An app that has already downloaded its own update (Discord, Chrome) finishes it the next time it starts. Apps installed for all users need an administrator prompt, so you update those yourself on the Updates page. Updates wait on a metered connection and while battery saver is on. A failed update is tried again at most once a day, and after 3 failures it stops and shows on the Updates page. Each app's details page has its own switch.">
+                            <ToggleSwitch x:Name="AutoThirdPartySwitch" OnContent="On" OffContent="Off" Toggled="AutoThirdPartySwitch_Toggled" />
+                        </shell:SettingLine>
+                    </StackPanel>
+                    <StackPanel Spacing="6" Tag="GitHub access">
+                        <TextBlock Text="GitHub access" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="GitHub access token" About="Only needed for an app whose GitHub repository is private. Paste a fine-grained token, created at github.com/settings/personal-access-tokens, with access to only your apps' repositories and the permission Contents: Read-only. To use Release now on the Updates page, also give it Actions: Read and write; without that, Release now opens the release page on GitHub instead. The token is stored encrypted for your Windows account and is sent only to api.github.com, only for Stephen Stirling's apps, never for third-party apps." Words="private repositories release" Wide="True">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="380" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="TokenBox" PlaceholderText="GitHub access token" AutomationProperties.Name="GitHub access token" />
+                                <Button Grid.Column="1" Content="Save" Click="SaveToken_Click" />
+                                <shell:Why x:Name="RemoveTokenWhy" Grid.Column="2"><Button x:Name="RemoveTokenButton" Content="Remove" Click="RemoveToken_Click" /></shell:Why>
+                            </Grid>
+                        </shell:SettingLine>
+                        <TextBlock x:Name="TokenStatus" Style="{StaticResource IntegraQuietCaption}" />
+                    </StackPanel>
+                    <StackPanel Spacing="6" Tag="Help and about">
+                        <TextBlock Text="Help and about" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,4" />
+                        <shell:SettingLine Title="Startup log" About="If Integra fails to start, or a click on a notification does nothing, this file says what happened. It stays on this PC and holds no command lines or passwords." Words="diagnostics">
+                            <Button Content="Open startup log" Click="OpenStartupLog_Click" />
+                        </shell:SettingLine>
+                        <TextBlock x:Name="DiagnosticsStatus" Style="{StaticResource IntegraQuietCaption}" />
+                        <shell:SettingLine Title="Privacy" About="Integra has no account, no sign-in and no telemetry. It contacts GitHub to check releases for the apps listed here (including third-party apps, if shown) and for Integra itself. It downloads the updates you choose or allow. Nothing about you or your PC is sent, apart from the app name in the request header and, if you saved one, your GitHub access token (to api.github.com only). Settings and the list of what Integra installed stay in %LOCALAPPDATA%\Integra on this PC." />
+                        <shell:SettingLine Title="Integra" About="Integra is independent and isn't affiliated with the makers of third-party apps. Their names and logos belong to their owners and appear only to identify the app." Words="version about trademark" x:Name="AboutLine">
+                            <HyperlinkButton Content="Integra on GitHub" NavigateUri="https://github.com/stephenstirling/integra" />
+                        </shell:SettingLine>
+                    </StackPanel>
+            </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Page>

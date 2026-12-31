@@ -223,8 +223,21 @@ public sealed class SuiteManager : INotifyPropertyChanged
         RebuildActivity();
     }
 
+    /// <summary>The dates, the last few entries and who updates each app, for its details panel.</summary>
+    private void RefreshDetails()
+    {
+        var all = Activity.Recent(ActivityLog.MaxEntries);
+        foreach (var item in _allItems)
+        {
+            var own = all.Where(e => e.AppId.Equals(item.Id, StringComparison.OrdinalIgnoreCase)).Take(3).Select(e => new ActivityItem(e));
+            item.SetDetails(AppFacts.FirstInstalled(item.Record, all), _settings.Current.AutoUpdate && CanUpdateUnattended(item),
+                string.Join("\n", own.Select(a => $"{a.WhenText} · {a.PanelText}")));
+        }
+    }
+
     private void RebuildActivity()
     {
+        RefreshDetails();
         var recent = Activity.Recent(_activityShown);
         if (recent.SequenceEqual(ActivityItems.Select(a => a.Entry))) { Notify(); return; }
         ActivityItems.Clear();
@@ -260,6 +273,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     /// <summary>Set by the main window: its self-update check, and its install (download, same-signer check, installer).</summary>
     public Func<Task>? CheckSelf { get; set; }
+    /// <summary>Looks for a newer Integra without ever starting its update (LookForUpdatesAsync).</summary>
+    public Func<Task>? LookSelf { get; set; }
     public Func<Task>? InstallSelf { get; set; }
 
     /// <summary>Check now: the apps and Integra itself.</summary>
@@ -280,6 +295,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public bool IsChecking { get => _checking; private set { _checking = value; Notify(); } }
     public bool CanCheck => !_checking;
+    public string CheckReason => _checking ? ButtonReasons.AlreadyChecking : "";
+    public string UpdateAllReason => ButtonReasons.UpdateAll(CanUpdateAll, _updatingAll || Updatable.Any(a => a.IsBusy));
+    public string AllUsersReason => ButtonReasons.UpdateAll(CanUpdateAllUsers, _updatingAllUsers || _updatingAll || AllUsersUpdates.Any(a => a.IsBusy));
+    public string SelfUpdateReason => CanInstallSelfUpdate ? "" : ButtonReasons.WaitForUpdates;
 
     /// <summary>True while any install, update or rollback is running; Integra must not restart itself then.</summary>
     public bool IsBusy => _updatingAll || _gate.CurrentCount == 0 || Apps.Any(a => a.IsBusy);
@@ -302,7 +321,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         get
         {
             if (_checking) return "Checking GitHub…";
-            if (_settings.Current.LastCheckedUtc is not { } t) return "Not checked yet";
+            if ((_lastLook > _settings.Current.LastCheckedUtc || _settings.Current.LastCheckedUtc is null ? _lastLook : _settings.Current.LastCheckedUtc) is not { } t) return "Not checked yet";
             var local = t.ToLocalTime();
             return "Last checked " + (local.Date == DateTime.Today ? "today at " + local.ToString("t") : local.ToString("g"));
         }
@@ -336,7 +355,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         foreach (var entry in CustomApps.Merge(LoadCatalog(), _settings.Current.CustomApps).OrderBy(e => e.IsThirdParty).ThenBy(e => e.Order))
             _allItems.Add(new AppItem(entry) { Record = _store.Get(entry.Id) });
         RefillApps();
-        _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } else RefreshAutoStates(); };
+        _settings.Changed += (_, _) => { if (ThirdPartyVisibilityChanged()) { RefillApps(); _ = CheckNowAsync(); } else { RefreshAutoStates(); RefreshDetails(); } };
 
         await ValidateRecordsAsync();
         await DetectInstalledAsync();
@@ -363,7 +382,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             RefreshToolStates();
             if (IsCheckDue()) await CheckNowAsync();
             else if (_retryChecksAt is { } retry && DateTimeOffset.UtcNow >= retry && CanRetryFailedChecks) await RetryFailedChecksAsync();
-            else if (_settings.Current.AutoUpdate && UpdatableByIntegra.Any(a => !a.IsThirdParty)) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
+            else if (_settings.Current.AutoUpdate && UpdatableByIntegra.Any(a => !a.IsThirdParty && !_seenOnlyByLook.Contains(AutoKey(a)))) await UpdateAllAsync(automatic: true); // picks up apps that have since closed
         };
         _timer.Start();
     }
@@ -611,11 +630,25 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
     public Task CheckNowAsync() => CheckItemsAsync(Apps.ToList(), updateLastChecked: true);
 
+    private DateTimeOffset? _lastLook;
+    /// <summary>Updates that only a look has seen so far: shown, but left out of automatic updates until the regular check finds them too.</summary>
+    private readonly HashSet<string> _seenOnlyByLook = new();
+
+    /// <summary>
+    /// The Updates page opened: looks for new versions when nobody has for 15 minutes. It installs nothing and doesn't count
+    /// as the regular check, whose time decides when automatic updates run.
+    /// </summary>
+    public async Task LookForUpdatesAsync()
+    {
+        if (!StartupDone || _checking || !PageCheck.IsDue(_settings.Current.LastCheckedUtc, _lastLook, DateTimeOffset.UtcNow)) return;
+        await Task.WhenAll(CheckItemsAsync(Apps.ToList(), updateLastChecked: false, lookOnly: true), LookSelf?.Invoke() ?? Task.CompletedTask);
+    }
+
     /// <summary>Retries only apps whose previous release lookup failed; successful release results are retained.</summary>
     public Task RetryFailedChecksAsync() =>
         CheckItemsAsync(Apps.Where(a => a.Check == CheckState.Failed).ToList(), updateLastChecked: false);
 
-    private async Task CheckItemsAsync(List<AppItem> items, bool updateLastChecked)
+    private async Task CheckItemsAsync(List<AppItem> items, bool updateLastChecked, bool lookOnly = false)
     {
         if (_checking || items.Count == 0) return;
         IsChecking = true;
@@ -632,7 +665,10 @@ public sealed class SuiteManager : INotifyPropertyChanged
                     item.WingetInstalledVersion = release?.Provider == "winget" && item.IsThirdParty && item.Record is not null
                         ? (await Winget.GetInstalledAsync(item.Entry.WingetId, CancellationToken.None))?.Version
                         : null;
+                    var known = item.Latest?.Version;
                     item.Latest = release;
+                    if (!lookOnly) _seenOnlyByLook.Remove(AutoKey(item));
+                    else if (release is not null && release.Version != known) _seenOnlyByLook.Add(AutoKey(item));
                     item.Check = release is null ? CheckState.NoRelease : CheckState.Ok;
                     _checkErrors.Remove(item.Id);
                     // Merged-not-released and Release now are for the repository's owner only: anyone without a token
@@ -668,7 +704,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
             if (changedPreferences)
                 _settings.Update(s => { /* persist cleaned release preferences */ });
 
-            if (items.Any(a => a.Check != CheckState.Failed))
+            if (lookOnly) _lastLook = DateTimeOffset.UtcNow;
+            else if (items.Any(a => a.Check != CheckState.Failed))
                 _settings.Update(s => s.LastCheckedUtc = DateTimeOffset.UtcNow);
 
             ExplainCheckProblems();
@@ -877,6 +914,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent,
                 present, mayClose: close || background);
             record.History = InstallerService.HistoryAfterInstall(previous, record);
+            record.FirstInstalledAt = AppFacts.FirstInstalledAfter(present, record, Activity.Recent(ActivityLog.MaxEntries));
 
             await AppRegistration.SaveAndRegisterAsync(_store, record, StageFor(item));
             item.Record = record;
@@ -961,7 +999,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             _settings.Update(s => s.UpdatesWaitingSince = null);
         // Third-party apps are updated automatically only by their own switch (UpdateThirdPartyAutomaticallyAsync).
         var eligible = UpdatableByIntegra
-            .Where(item => !automatic || (!item.IsThirdParty && CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
+            .Where(item => !automatic || (!item.IsThirdParty && CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item)) && !_seenOnlyByLook.Contains(AutoKey(item))))
             .ToList();
         // An open app is left alone, also after a click on Update all: its own row offers to close it.
         await RefreshRunningAsync();
@@ -1278,6 +1316,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         try
         {
             var restored = await _installer.RestorePortableAsync(item.Entry, current, historyItem.Version, StageFor(item), CancellationToken.None);
+            restored.FirstInstalledAt = AppFacts.FirstInstalled(current, Activity.Recent(ActivityLog.MaxEntries));
             await AppRegistration.SaveAndRegisterAsync(_store, restored, StageFor(item));
             item.Record = restored;
             item.ActionError = null;
@@ -1351,6 +1390,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
     {
         foreach (var item in Apps) item.IsKept = UpdateVisibility.IsKept(item.Id, _settings.Current.KeptApps);
         RefreshAutoStates();
+        RefreshDetails();
         var candidates = Apps.Where(a => a.HasWaitingUpdate).ToList();
         var visible = candidates.Where(a => !IsUpdateSuppressed(a)).ToList();
         var suppressed = candidates.Except(visible).ToList();

@@ -29,10 +29,16 @@ public sealed partial class MainWindow : Window
         if (File.Exists(icoPath)) AppWindow.SetIcon(icoPath);
 
         HeaderIcon.Source = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 24);
+        TitleIcon.Source = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 16);
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleRow);
+        Activated += (_, e) => TitleText.Opacity = e.WindowActivationState == WindowActivationState.Deactivated ? 0.6 : 1;
+        // Windows' accent color or high contrast changed while Integra is open.
+        _windowsColors.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(ApplyTheme);
 
         // Theme: follow the system until the person picks Light or Dark.
         App.Suite.Settings.Changed += (_, _) => ApplyTheme();
-        RootGrid.ActualThemeChanged += (_, _) => SyncToggle();
+        RootGrid.ActualThemeChanged += (_, _) => { SyncToggle(); ColorCaptionButtons(); };
         ApplyTheme();
 
         // "Updates" shows how many apps have a newer release.
@@ -81,7 +87,7 @@ public sealed partial class MainWindow : Window
         }
         CheckProblemBar.Title = suite.CheckProblemTitle;
         CheckProblemBar.Message = suite.CheckMessage;
-        var tokenProblem = suite.CheckMessage!.Contains("Settings > Private repositories", StringComparison.Ordinal);
+        var tokenProblem = suite.CheckMessage!.Contains("Settings > GitHub access", StringComparison.Ordinal);
         var button = new Button { Content = tokenProblem ? "Open Settings" : "Try again" };
         button.Click += async (_, _) =>
         {
@@ -178,7 +184,12 @@ public sealed partial class MainWindow : Window
     {
         StartupDiagnostics.Write("Main window startup tasks beginning.");
         App.Suite.CheckSelf = () => _selfUpdating ? Task.CompletedTask : CheckSelfUpdateAsync();
-        App.Suite.InstallSelf = () => ApplySelfUpdateAsync(automatic: false);
+        App.Suite.LookSelf = LookForSelfUpdateAsync;
+        App.Suite.InstallSelf = () =>
+        {
+            _availableSelfUpdate ??= App.Suite.SelfUpdate;
+            return ApplySelfUpdateAsync(automatic: false);
+        };
         try
         {
             await App.Suite.InitializeAsync(DispatcherQueue, WaitAtSignInAsync);
@@ -266,6 +277,17 @@ public sealed partial class MainWindow : Window
                 ShowError("Integra can't check for updates",
                     ex is UserFacingException ? ex.Message : "GitHub couldn't be reached, or the saved GitHub token no longer works. Integra will keep trying.");
         }
+    }
+
+    /// <summary>The Updates page opened: only shows what is new. The regular check keeps its time, and it alone starts an automatic update.</summary>
+    private async Task LookForSelfUpdateAsync()
+    {
+        if (_selfUpdating || _availableSelfUpdate is not null) return;
+        try
+        {
+            if (await _selfUpdate.CheckAsync() is { } found) App.Suite.SelfUpdate = found;
+        }
+        catch (Exception ex) { StartupDiagnostics.Write($"Looking for a newer Integra failed ({ex.GetType().Name}): {ex.Message}"); }
     }
 
     private void ShowManualOffer()
@@ -465,8 +487,31 @@ public sealed partial class MainWindow : Window
             ThemeChoice.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+        Integra.Shell.Accent.Apply(App.Suite.Settings.Current.AccentColor);
         RootGrid.RequestedTheme = theme;
         SyncToggle();
+        ColorCaptionButtons();
+    }
+
+    private readonly Windows.UI.ViewManagement.UISettings _windowsColors = new();
+
+    /// <summary>Minimize, Maximize and Close in the window's own dark or light. High contrast keeps Windows' colors.</summary>
+    private void ColorCaptionButtons()
+    {
+        var bar = AppWindow.TitleBar;
+        if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+        {
+            bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = bar.ButtonForegroundColor = bar.ButtonInactiveForegroundColor = null;
+            bar.ButtonHoverBackgroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedBackgroundColor = bar.ButtonPressedForegroundColor = null;
+            return;
+        }
+        var ink = RootGrid.ActualTheme == ElementTheme.Dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        Windows.UI.Color Ink(byte strength) => Windows.UI.Color.FromArgb(strength, ink.R, ink.G, ink.B);
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = ink;
+        bar.ButtonInactiveForegroundColor = RootGrid.ActualTheme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 150, 150, 150) : Windows.UI.Color.FromArgb(255, 110, 110, 110);
+        bar.ButtonHoverBackgroundColor = Ink(0x18);
+        bar.ButtonPressedBackgroundColor = Ink(0x10);
     }
 
     /// <summary>Shows the theme in effect (even when it comes from the system) without changing the saved choice.</summary>

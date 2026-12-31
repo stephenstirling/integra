@@ -16,6 +16,9 @@ public sealed partial class UpdatesPage : Page
     public UpdatesPage()
     {
         InitializeComponent();
+        _ = new RunningWatch(this, Suite);
+        // A look only: it installs nothing, and the regular check keeps its own time.
+        Loaded += async (_, _) => await Suite.LookForUpdatesAsync();
     }
 
     /// <summary>The wheel over the header, or anywhere the scroll area didn't take it, scrolls the page.</summary>
@@ -49,7 +52,7 @@ public sealed partial class UpdatesPage : Page
         if ((sender as FrameworkElement)?.DataContext is not AppItem item) return;
         if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
         else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
-        else await Suite.InstallOrUpdateAsync(item);
+        else await ClosePrompt.UpdateAsync(XamlRoot, Suite, item);
     }
 
     private void Defer_Click(object sender, RoutedEventArgs e)

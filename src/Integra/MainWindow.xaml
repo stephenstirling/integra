@@ -8,9 +8,17 @@
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0">
+        <!-- The window's own background runs up behind it. Windows draws the three buttons and Snap layouts itself. -->
+        <Grid x:Name="TitleRow" Height="32" Padding="16,0,140,0" ColumnSpacing="10">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Image x:Name="TitleIcon" Width="16" Height="16" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock x:Name="TitleText" Grid.Column="1" Text="Integra" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+        </Grid>
+        <StackPanel Grid.Row="1">
             <!-- After any update of Integra itself: one quiet line, "Updated to 0.5.x", with a link to its release page -->
             <Grid x:Name="UpdatedLine" Visibility="Collapsed" Padding="16,4,8,4" ColumnSpacing="8"
                   AutomationProperties.Name="Integra was updated">
@@ -30,7 +38,7 @@
                      Severity="Informational" Title="Integra update available" />
             <InfoBar x:Name="CheckProblemBar" IsOpen="False" IsClosable="False" Severity="Warning" />
         </StackPanel>
-        <NavigationView Grid.Row="1"
+        <NavigationView Grid.Row="2"
             x:Name="Nav"
             PaneDisplayMode="Top"
             IsBackButtonVisible="Collapsed"
