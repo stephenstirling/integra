@@ -12,6 +12,14 @@ internal static class SharpIcon
     /// <summary>An empty picture for that size; the size must be set before the source.</summary>
     public static BitmapImage At(int size) => new() { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = size };
 
+    /// <summary>From a picture in memory.</summary>
+    public static BitmapImage FromBytes(byte[] picture, int size)
+    {
+        var bitmap = At(size);
+        _ = bitmap.SetSourceAsync(new MemoryStream(picture).AsRandomAccessStream());
+        return bitmap;
+    }
+
     public static BitmapImage? FromFile(string path, int size)
     {
         if (!File.Exists(path)) return null;

@@ -28,7 +28,7 @@ public sealed partial class AppsPage : Page
     {
         // Keep the catalog usable without letting it consume the detail panel on compact windows.
         var width = e.NewSize.Width;
-        AppListColumn.Width = new GridLength(width < 900 ? 300 : width < 1180 ? 360 : 400);
+        AppListColumn.Width = new GridLength(width < 900 ? 310 : width < 1180 ? 370 : 410);
     }
 
     private void FocusSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

@@ -41,16 +41,15 @@ public class SharpIconAndRestartTests
     [Fact]
     public void Every_picture_is_made_for_the_size_its_page_draws()
     {
-        var item = Source("ViewModels/AppItem.cs");
-        Assert.Contains("DetailIconSize = 84, ListIconSize = 38, UpdateIconSize = 40;", item);
-        Assert.Matches("x:Bind ListIcon}\" Width=\"38\"", Source("Pages/AppsPage.xaml"));
-        Assert.Matches("x:Bind Icon}\" Width=\"84\"", Source("Pages/AppsPage.xaml"));
-        Assert.Matches("x:Bind UpdateIcon}\" Width=\"40\"", Source("Pages/UpdatesPage.xaml"));
-        Assert.Matches("x:Bind IntegraIcon}\" Width=\"40\"", Source("Pages/UpdatesPage.xaml"));
-        Assert.Contains("ResolveAsset(\"Assets/Apps/integra.png\"), 40)", Source("Pages/UpdatesPage.xaml.cs"));
+        Assert.Contains("<shell:AppIcon Grid.Column=\"1\" Picture=\"{x:Bind Picture, Mode=OneWay}\" Size=\"48\"", Source("Pages/AppsPage.xaml"));
+        Assert.Contains("<shell:AppIcon Picture=\"{x:Bind Picture, Mode=OneWay}\" Size=\"84\"", Source("Pages/AppsPage.xaml"));
+        Assert.Contains("<shell:AppIcon Picture=\"{x:Bind Picture, Mode=OneWay}\" Size=\"48\"", Source("Pages/UpdatesPage.xaml"));
+        Assert.Contains("SharpIcon.FromBytes(png, size)", Source("Shell/AppIcon.cs"));
+        Assert.Matches("x:Bind IntegraIcon}\" Width=\"48\"", Source("Pages/UpdatesPage.xaml"));
+        Assert.Contains("ResolveAsset(\"Assets/Apps/integra.png\"), 48)", Source("Pages/UpdatesPage.xaml.cs"));
         Assert.Contains("ResolveAsset(\"Assets/Apps/integra.png\"), 24)", Source("MainWindow.xaml.cs"));
         // Nothing loads a picture without a size.
-        foreach (var file in new[] { "ViewModels/AppItem.cs", "Pages/UpdatesPage.xaml.cs", "MainWindow.xaml.cs" })
+        foreach (var file in new[] { "ViewModels/AppItem.cs", "Shell/AppIcon.cs", "Pages/UpdatesPage.xaml.cs", "MainWindow.xaml.cs" })
             Assert.DoesNotMatch(new Regex(@"new BitmapImage\("), Source(file));
     }
 

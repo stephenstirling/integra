@@ -5,7 +5,6 @@ using Integra.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.UI;
 
 namespace Integra.ViewModels;
@@ -34,11 +33,9 @@ public sealed class AppItem : INotifyPropertyChanged
     public AppItem(CatalogEntry entry)
     {
         Entry = entry;
-        var logo = IconFinder.Find(entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
-        BitmapImage? At(int size) => (logo is not null ? SharpIcon.FromFile(logo, size) : null) ?? SharpIcon.FromFile(AppPaths.ResolveAsset(entry.Icon), size);
-        Icon = At(DetailIconSize);
-        ListIcon = At(ListIconSize);
-        UpdateIcon = At(UpdateIconSize);
+        _neutral = AppPicture.FromFile(AppPaths.ResolveAsset(entry.Icon));
+        Picture = _neutral;
+        _ = ShowThirdPartyPictureAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -47,12 +44,10 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Id => Entry.Id;
     public string Name => Entry.Name;
     public string Description => Entry.Description;
-    public BitmapImage? Icon { get; private set; }
-    public BitmapImage? ListIcon { get; private set; }
-    public BitmapImage? UpdateIcon { get; private set; }
+    private readonly AppPicture _neutral;
+    /// <summary>The app's picture; each page draws it at its own size (AppIcon).</summary>
+    public AppPicture Picture { get; private set; }
 
-    /// <summary>The sizes the pages draw the icons at.</summary>
-    private const int DetailIconSize = 84, ListIconSize = 38, UpdateIconSize = 40;
     public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly || Entry.IsWebOnly ? "Website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
@@ -155,7 +150,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     // ----- state set by SuiteManager -----
 
-    public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowInstalledAppIconAsync(); } }
+    public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowThirdPartyPictureAsync(); } }
 
     private bool _needsRepair;
     /// <summary>A tool's change was undone by the program it modifies (Discord updated and dropped Vencord). Set by the suite manager.</summary>
@@ -165,33 +160,26 @@ public sealed class AppItem : INotifyPropertyChanged
         set { if (_needsRepair == value) return; _needsRepair = value; Changed(); }
     }
 
+    private (string? Logo, string? Exe, DateTime Changed)? _pictureFrom;
+
     /// <summary>
-    /// Fallback for a third-party app with no logo file: shows the icon of its own program file, read from the installed copy.
+    /// A third-party app's own logo: a logo file (the person's own, or a bundled one), or the icon inside its installed
+    /// program. Until one is found, and again once the app is uninstalled, the neutral icon shows.
     /// </summary>
-    private async Task ShowInstalledAppIconAsync()
+    private async Task ShowThirdPartyPictureAsync()
     {
-        if (!Entry.IsThirdParty || _record?.Path is not { Length: > 0 } path || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return;
-        // A shipped logo is the real brand artwork; the program file's icon is only the fallback (it can be a generic window).
-        if (IconFinder.Find(Entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand")) is not null) return;
-        try
-        {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 256, Windows.Storage.FileProperties.ThumbnailOptions.UseCurrentScale);
-            if (thumb is null || thumb.Size == 0) return;
-            async Task<BitmapImage> AtAsync(int size)
-            {
-                var bitmap = SharpIcon.At(size);
-                thumb.Seek(0);
-                await bitmap.SetSourceAsync(thumb);
-                return bitmap;
-            }
-            Icon = await AtAsync(DetailIconSize);
-            ListIcon = await AtAsync(ListIconSize);
-            UpdateIcon = await AtAsync(UpdateIconSize);
-            Changed();
-        }
-        catch { /* keep the bundled tile or the neutral icon */ }
+        if (!Entry.IsThirdParty) return;
+        var logo = IconFinder.Find(Entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
+        var exe = _record?.Path is { Length: > 0 } path && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? path : null;
+        var from = (logo, exe, exe is null ? default : File.GetLastWriteTimeUtc(exe));
+        if (_pictureFrom == from) return; // the same files as last time
+        _pictureFrom = from;
+        var picture = logo is null && exe is null ? null : await Task.Run(() => AppPicture.ThirdPartyAsync(logo, exe));
+        if (_pictureFrom != from) return; // a newer look has started
+        Picture = picture ?? _neutral;
+        Changed();
     }
+
     public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
 
     private int? _unreleased;
