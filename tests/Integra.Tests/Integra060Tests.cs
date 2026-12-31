@@ -169,6 +169,34 @@ public class Integra060Tests
         }
     }
 
+    // ----- Capta's Open button, and test builds -----
+
+    [Fact]
+    public void An_app_whose_setup_installed_a_windows_package_can_be_opened()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "integra-package-" + Guid.NewGuid().ToString("N"));
+        var package = Directory.CreateDirectory(Path.Combine(root, "Example.Sample_1.2.3.0_x64__abc123")).FullName;
+        var plain = Directory.CreateDirectory(Path.Combine(root, "Sample")).FullName;
+        try
+        {
+            InstallRecord At(string path) => new() { Id = "sample", Kind = InstallKind.Installer, Path = path };
+            Assert.Equal("Example.Sample_abc123!App", InstallerService.PackageTarget(At(package)));
+            Assert.True(InstallerService.CanOpen(At(package)));
+            Assert.False(InstallerService.CanOpen(At(plain)));
+            Assert.False(InstallerService.CanOpen(At(package + "gone")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Theory]
+    [InlineData(@"C:\Sample\integra\src\Integra\bin\Test\", true)]
+    [InlineData(@"C:\Sample\Programs\Integra\", false)]
+    public void Only_a_build_folder_copy_leaves_the_sign_in_entry_alone(string folder, bool test)
+    {
+        Assert.Equal(test, StartupService.IsTestBuild(folder));
+        Assert.Contains("{\n        if (IsTestBuild(AppContext.BaseDirectory)) return;", RepoFile("src/Integra/Services/StartupService.cs"));
+    }
+
     // ----- opening the Updates page -----
 
     [Fact]

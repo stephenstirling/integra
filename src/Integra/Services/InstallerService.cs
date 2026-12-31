@@ -653,9 +653,13 @@ public sealed class InstallerService
     {
         InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
         InstallKind.Portable => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
-        InstallKind.Installer => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
+        InstallKind.Installer => !string.IsNullOrEmpty(record.Path) && (File.Exists(record.Path) || PackageTarget(record) is not null),
         _ => false,
     };
+
+    /// <summary>Capta's setup installs a Windows app package, whose files can't be started directly: its name to Windows, while its folder is there.</summary>
+    internal static string? PackageTarget(InstallRecord record) =>
+        record is { Kind: InstallKind.Installer, Path: { Length: > 0 } folder } && Directory.Exists(folder) ? PackagedApp.Id(folder) : null;
 
     /// <summary>The Settings address for an app's own page in Default apps. Windows alone may change a default, so Integra only takes the person there.</summary>
     public static string DefaultAppsUri(CatalogEntry entry)
@@ -690,6 +694,9 @@ public sealed class InstallerService
         {
             case InstallKind.Msix when !string.IsNullOrEmpty(record.LaunchTarget):
                 Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{record.LaunchTarget}") { UseShellExecute = true });
+                break;
+            case InstallKind.Installer when PackageTarget(record) is { } target:
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{target}") { UseShellExecute = true });
                 break;
             case InstallKind.Portable or InstallKind.Installer when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
                 Process.Start(new ProcessStartInfo(record.Path, arguments ?? "")

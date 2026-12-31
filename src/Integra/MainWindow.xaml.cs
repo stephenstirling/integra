@@ -218,11 +218,7 @@ public sealed partial class MainWindow : Window
 
     private const int CheckFailuresBeforeWarning = 3;
 
-    /// <summary>A copy run from a build folder (bin\x64\...) is a developer build; the installer would overwrite the build output.</summary>
-    private static bool RunsFromBuildFolder() =>
-        AppContext.BaseDirectory.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
-
-    private bool AutoApplies => App.Suite.Settings.Current.AutoUpdateIntegra && !RunsFromBuildFolder();
+    private bool AutoApplies => App.Suite.Settings.Current.AutoUpdateIntegra && !StartupService.IsTestBuild(AppContext.BaseDirectory);
 
     private async Task SelfUpdateTickAsync()
     {

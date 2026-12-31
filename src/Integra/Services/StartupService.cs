@@ -9,9 +9,14 @@ public static class StartupService
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "Integra";
 
+    /// <summary>A copy run from a build folder (bin\...) is a test build. It never updates itself and never touches the sign-in entry, which is the installed copy's.</summary>
+    public static bool IsTestBuild(string folder) =>
+        folder.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+
     [SupportedOSPlatform("windows")]
     public static void Apply(bool enabled, bool startMinimized)
     {
+        if (IsTestBuild(AppContext.BaseDirectory)) return;
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true)
             ?? throw new InvalidOperationException("Windows couldn't open the current user's startup settings.");
 
