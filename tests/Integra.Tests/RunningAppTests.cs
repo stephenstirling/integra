@@ -35,8 +35,12 @@ public sealed class RunningAppTests : IDisposable
 
     /// <summary>For every test in this project: only programs in the temporary folder exist, never the person's own.</summary>
     [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void SeeOnlyTestPrograms() =>
+    internal static void SeeOnlyTestPrograms()
+    {
+        // The stand-ins carry real apps' names: their lines must not land in the log of the Integra installed on this PC.
+        StartupDiagnostics.Initialize(Path.Combine(Path.GetTempPath(), "integra-test-log"));
         RunningApps.List = () => RunningApps.ListPrograms().Where(p => p.Path?.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) == true).ToList();
+    }
 
     private static readonly Lazy<string> StandIn = new(() =>
     {
