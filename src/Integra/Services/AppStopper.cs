@@ -66,7 +66,10 @@ public static class AppStopper
         return true;
     }
 
-    internal static bool IsRunning(string exeFileName)
+    /// <summary>Replaced in tests, so the person's own copy of an app doesn't count.</summary>
+    internal static Func<string, bool> IsRunning = AnyNamed;
+
+    private static bool AnyNamed(string exeFileName)
     {
         try
         {

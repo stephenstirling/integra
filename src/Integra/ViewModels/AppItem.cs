@@ -223,6 +223,20 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public void EndWork() { _busy = false; _busyText = ""; _progress = -1; Changed(); }
 
+    // ----- a running app is never updated underneath itself (RunningApps) -----
+
+    public const string CloseAndUpdate = "Close it and update";
+    /// <summary>The last install or update left the app alone because it was running.</summary>
+    public bool BlockedByRunning { get; set; }
+    /// <summary>It was running and stayed open after Integra asked it to close.</summary>
+    public bool StayedOpen { get; set; }
+
+    private bool _runningNow;
+    /// <summary>Open now, so updating means closing it first. Never set for a background app, which closes and returns by itself.</summary>
+    public bool RunningNow { get => _runningNow; set { if (_runningNow == value) return; _runningNow = value; Changed(); } }
+    public bool MustCloseFirst => _runningNow && !_busy && UpdateAvailable;
+    public string RunningNote => MustCloseFirst ? $"{Name} is running. Integra can ask it to close, then update it." : "";
+
     // ----- derived values the XAML binds to -----
 
     /// <summary>Integra can install a newer version: its usual updates, or winget's for an app that updates itself but hasn't yet.</summary>
@@ -414,13 +428,13 @@ public sealed class AppItem : INotifyPropertyChanged
 
     /// <summary>Install, Update or (for a tool) Repair button in the detail panel.</summary>
     public string PrimaryText => CanRestartToFinish ? $"Restart {Name}" : UpdateReady || UpdatesItselfSoon ? $"Open {Name}"
-        : UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
+        : UpdateAvailable ? (MustCloseFirst ? CloseAndUpdate : "Update") : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
         : _record.Kind == InstallKind.Tool ? "Repair" : CantCompareVersions && !Entry.SelfUpdates ? "Can't compare versions"
         : SelfState == SelfUpdateState.Unknown ? "Updates itself" : "Up to date";
     public bool CanPrimary => !_busy && (UpdateAvailable || CanRestartToFinish || (UpdateReady || UpdatesItselfSoon) && CanOpen ||
         _record is { Kind: InstallKind.Tool } || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
     /// <summary>The first button on an Updates page row.</summary>
-    public string UpdateButtonText => CanRestartToFinish ? "Restart" : UpdateReady || UpdatesItselfSoon ? "Open" : "Update";
+    public string UpdateButtonText => CanRestartToFinish ? "Restart" : UpdateReady || UpdatesItselfSoon ? "Open" : MustCloseFirst ? CloseAndUpdate : "Update";
     public bool CanKeepFromUpdates => CanPrimary && CanKeep;
 
     public string RepairNote => $"{Entry.Tool?.RequiresProgram} updated itself and removed {Name}. Repair puts it back; " +

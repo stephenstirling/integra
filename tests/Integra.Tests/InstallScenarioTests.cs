@@ -63,7 +63,7 @@ public class InstallScenarioTests : IsolatedInstallTest
     }
 
     [FixtureFact]
-    public async Task A_running_app_with_no_stop_command_is_left_alone_with_the_close_it_first_message()
+    public async Task A_running_app_with_no_stop_command_that_stays_open_is_left_alone()
     {
         var v1 = await InstallAsync(Release("0.2.0"));
         v1.StopCommand = null;                                // what a record from a release without integra-app.json (Porta v0.1.0) looks like
@@ -71,7 +71,7 @@ public class InstallScenarioTests : IsolatedInstallTest
 
         var ex = await Assert.ThrowsAsync<UserFacingException>(() => InstallAsync(Release("0.2.1"), v1));
 
-        Assert.Equal("Close Porta first, then try again.", ex.Message);
+        Assert.StartsWith("Porta is still open.", ex.Message);
         Assert.True(PortaRunning());                          // not killed
         Assert.True(File.Exists(v1.Path));                    // the working install is untouched
         Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.2.1")));
@@ -102,7 +102,7 @@ public class InstallScenarioTests : IsolatedInstallTest
 
         var ex = await Assert.ThrowsAsync<UserFacingException>(() => Installer.UninstallAsync(Fx.Porta, record, _ => { }, CancellationToken.None));
 
-        Assert.Equal("Close Porta first, then try again.", ex.Message);
+        Assert.StartsWith("Porta is still open.", ex.Message);
         Assert.True(Directory.Exists(Path.Combine(AppPaths.Apps, "porta")));
     }
 
@@ -219,7 +219,7 @@ public class InstallScenarioTests : IsolatedInstallTest
         var record = await InstallAsync(Release("0.2.0", hidden: n => n == "integra-app.json"));
 
         Assert.Equal("0.2.0", record.Version);
-        Assert.Null(record.StopCommand);                       // so a running copy would get "Close Porta first"
+        Assert.Null(record.StopCommand);                       // so a running copy would only be asked to close its window
         Assert.Null(record.SignerThumbprint);
         Assert.True(File.Exists(record.Path));
     }

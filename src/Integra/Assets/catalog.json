@@ -9,6 +9,7 @@
     "icon": "ms-appx:///Assets/Apps/capta.png",
     "preferExtension": ".exe",
     "silentArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+    "stopCommand": "Capta.exe --quit",
     "detect": {
       "packageName": "StephenStirling.Capta"
     }

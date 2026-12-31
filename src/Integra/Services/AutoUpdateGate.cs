@@ -1,13 +1,16 @@
+using Integra.Models;
+
 namespace Integra.Services;
 
-/// <summary>Decides which apps an unattended update may touch.</summary>
+/// <summary>Which apps Integra may close for an update without asking first.</summary>
 public static class AutoUpdateGate
 {
     /// <summary>
-    /// True when the app's process is running. Unattended updates leave such apps alone (the
-    /// installer would have to close them) and pick them up on a later pass once they have exited.
-    /// An unknown executable name counts as not running. An app that can be stopped and restarted (<paramref name="canRestart"/>) never has to wait.
+    /// Only a background app (Porta) that has a stop command and whose program Integra can find to start again: it closes
+    /// and comes back by itself. Every other running app is left alone by automatic updates, and asked about after a click.
     /// </summary>
-    public static bool MustWaitForExit(string? exeName, Func<string, bool> isRunning, bool canRestart = false) =>
-        !canRestart && !string.IsNullOrWhiteSpace(exeName) && isRunning(exeName);
+    public static bool ClosesAndReturns(CatalogEntry entry, InstallRecord? record) =>
+        entry.RunsInBackground
+        && (record?.StopCommand is { Length: > 0 } || entry.StopCommand.Length > 0)
+        && record?.Path is { Length: > 0 };
 }

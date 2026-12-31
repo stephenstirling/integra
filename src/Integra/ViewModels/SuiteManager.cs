@@ -831,7 +831,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
         finally { item.EndWork(); _gate.Release(); RefreshToolStates(); RebuildUpdatable(); }
     }
 
-    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool restartIfRunning = false, bool automatic = false)
+    /// <summary>
+    /// Installs or updates one app. A running app is left alone (<see cref="AppItem.BlockedByRunning"/>) unless the person
+    /// agreed to have it closed, or it is a background app such as Porta, which closes and comes back by itself.
+    /// </summary>
+    public async Task InstallOrUpdateAsync(AppItem item, bool silent = false, bool automatic = false, bool close = false)
     {
         if (item.Entry.IsWebOnly && item.Record is null)
         {
@@ -846,9 +850,18 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
         var kind = item.Record is null ? ActivityKind.Installed : ActivityKind.Updated;
         var fromVersion = item.Record?.Version;
+        var present = item.Record;
+        var background = CanRestartForUpdate(item);
+        var wasRunning = false;
+        item.BlockedByRunning = false;
         await _gate.WaitAsync();
         try
         {
+            wasRunning = present is not null && await Task.Run(() => RunningApps.IsRunning(item.Entry, present));
+            StartupDiagnostics.Write($"{(present is null ? "Install" : "Update")} of {item.Name} ({(automatic ? "automatic" : "chosen by the user")}): {(wasRunning ? "it is running" : "it isn't running")}.");
+            // Agreed to by the person a moment ago, so it closes now, while they are there to save. A background app closes last.
+            if (wasRunning && !background) await InstallerService.EnsureClosedAsync(item.Entry, present, close, StageFor(item), CancellationToken.None);
+
             item.SetStage("Looking up the latest release…");
             var release = item.Latest ?? await ReleaseSource.GetLatestAsync(item.Entry);
             if (release is null)
@@ -861,8 +874,8 @@ public sealed class SuiteManager : INotifyPropertyChanged
 
             var progress = new Progress<double>(p => item.SetProgress(p)); // created on the UI thread
             var previous = item.IsDetected ? null : item.Record;
-            var wasRunning = restartIfRunning && previous?.ExeName is { Length: > 0 } running && AppStopper.IsRunning(running);
-            var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent);
+            var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent,
+                present, mayClose: close || background);
             record.History = InstallerService.HistoryAfterInstall(previous, record);
 
             await AppRegistration.SaveAndRegisterAsync(_store, record, StageFor(item));
@@ -870,18 +883,23 @@ public sealed class SuiteManager : INotifyPropertyChanged
             Record(item, kind, fromVersion, record.Version, automatic);
             ForgetAutoFailures(item);
 
-            if (wasRunning && !await AppStopper.WaitUntilGoneAsync(previous!.ExeName!, TimeSpan.FromSeconds(15)))
-            {
-                item.ActionError = $"{item.Name} was updated, but another copy of it is still running, so the new one wasn't started. Close that copy, then open {item.Name}.";
-            }
-            else if (wasRunning)
-            {
-                try { InstallerService.Open(item.Entry, record, item.Entry.BackgroundLaunchArgs); }
-                catch { /* the update itself succeeded; the app starts again at the next sign-in */ }
-            }
+            var runsNow = await Task.Run(() => RunningApps.IsRunning(item.Entry, record));
+            // Capta's setup starts it again itself; Scripta's never does, so there it was opened while its files changed.
+            if (runsNow && !item.IsThirdParty && record is { Kind: InstallKind.Installer, Path: { } exe } && File.Exists(exe))
+                item.ActionError = $"{item.Name} was updated, but it was opened while its files were being replaced. Close it and open it again.";
+            else if (wasRunning && !runsNow) Reopen(item, record);
+        }
+        catch (AppRunningException ex)
+        {
+            // Not a failure: nothing was touched, and the row says the app is running.
+            item.BlockedByRunning = true;
+            item.StayedOpen = ex.AskedToClose;
+            item.RunningNow = true;
         }
         catch (Exception ex)
         {
+            // Closed for an update that then failed: the version that was there comes back.
+            if (wasRunning && present is not null && !await Task.Run(() => RunningApps.IsRunning(item.Entry, present))) Reopen(item, present);
             item.ActionError = ex is UserFacingException ? ex.Message : "Something went wrong: " + ex.Message;
             Record(item, kind, fromVersion, item.Latest?.Version, automatic, item.ActionError);
         }
@@ -891,6 +909,32 @@ public sealed class SuiteManager : INotifyPropertyChanged
             _gate.Release();
             RebuildUpdatable();
         }
+    }
+
+    private static void Reopen(AppItem item, InstallRecord record)
+    {
+        try { InstallerService.Open(item.Entry, record, item.Entry.BackgroundLaunchArgs); }
+        catch (Exception ex) { StartupDiagnostics.Write($"{item.Name} couldn't be opened again: {ex.Message}"); }
+    }
+
+    /// <summary>True when updating the app means asking the person first: it is running, and it isn't a background app.</summary>
+    public async Task<bool> MustAskToCloseAsync(AppItem item) =>
+        item.Record is { } record && !CanRestartForUpdate(item) && await Task.Run(() => RunningApps.IsRunning(item.Entry, record));
+
+    private bool _lookingAtRunning;
+
+    /// <summary>Notes which apps with an update are open now, for "Close it and update". The pages call it while they show.</summary>
+    public async Task RefreshRunningAsync()
+    {
+        if (_lookingAtRunning) return;
+        _lookingAtRunning = true;
+        try
+        {
+            var items = _allItems.Where(a => a is { IsBusy: false, UpdateAvailable: true, Record: not null } && !CanRestartForUpdate(a)).ToList();
+            var open = await Task.Run(() => items.Where(a => a.Record is { } record && RunningApps.IsRunning(a.Entry, record)).ToHashSet());
+            foreach (var item in _allItems) item.RunningNow = open.Contains(item);
+        }
+        finally { _lookingAtRunning = false; }
     }
 
     /// <summary>A setup program only runs unattended when the catalog knows its silent switches; otherwise it needs the person.</summary>
@@ -919,12 +963,12 @@ public sealed class SuiteManager : INotifyPropertyChanged
         var eligible = UpdatableByIntegra
             .Where(item => !automatic || (!item.IsThirdParty && CanUpdateUnattended(item) && !item.IsDetected && !_autoFailed.Contains(AutoKey(item))))
             .ToList();
-        var waiting = automatic
-            ? eligible.Where(item => AutoUpdateGate.MustWaitForExit(item.Record?.ExeName, AppStopper.IsRunning, CanRestartForUpdate(item))).ToList()
-            : new List<AppItem>();
+        // An open app is left alone, also after a click on Update all: its own row offers to close it.
+        await RefreshRunningAsync();
+        if (_updatingAll) return;
+        var waiting = eligible.Where(item => item.RunningNow).ToList();
         var candidates = eligible.Except(waiting).ToList();
-        if (automatic && waiting.Count > 0)
-            _updateBatchMessage = "Will update " + string.Join(", ", waiting.Select(a => a.Name)) + " once closed.";
+        if (waiting.Count > 0) _updateBatchMessage = WaitingText(waiting, automatic);
         if (candidates.Count == 0) { if (waiting.Count > 0) Notify(); return; }
 
         _updatingAll = true;
@@ -945,8 +989,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 _batchCurrent++;
                 _currentBatchName = item.Name;
                 Notify();
-                await InstallOrUpdateAsync(item, silent: automatic, restartIfRunning: automatic && CanRestartForUpdate(item), automatic: automatic);
-                if (item.ActionError is null)
+                await InstallOrUpdateAsync(item, silent: automatic, automatic: automatic);
+                if (item.BlockedByRunning) waiting.Add(item); // opened, or wouldn't close, since
+                else if (item.ActionError is null)
                 {
                     _batchSucceeded++;
                     updated.Add((item.Name, item.Record?.Version ?? ""));
@@ -955,8 +1000,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
                 {
                     _batchFailed++;
                     failed.Add((item.Name, item.ActionError));
-                    // An app that merely refused to close (a recording in progress) is worth trying again on the next pass.
-                    if (automatic && item.ActionError?.Contains("still running", StringComparison.OrdinalIgnoreCase) != true)
+                    if (automatic)
                         _autoFailed.Add(AutoKey(item));
                 }
                 _batchCompleted++;
@@ -967,11 +1011,18 @@ public sealed class SuiteManager : INotifyPropertyChanged
         {
             _updatingAll = false;
             _updateBatchMessage = UpdateBatchSummary.Format(_batchSucceeded, _batchFailed);
-            if (automatic && waiting.Count > 0)
-                _updateBatchMessage += " " + string.Join(", ", waiting.Select(a => a.Name)) + " will update once closed.";
+            if (waiting.Count > 0)
+                _updateBatchMessage = (_batchSucceeded + _batchFailed > 0 ? _updateBatchMessage + " " : "") + WaitingText(waiting, automatic);
             Notify();
-            if (automatic) AutoUpdatesFinished?.Invoke(this, new AutoUpdateReport(updated, failed));
+            if (automatic && updated.Count + failed.Count > 0) AutoUpdatesFinished?.Invoke(this, new AutoUpdateReport(updated, failed));
         }
+    }
+
+    private static string WaitingText(List<AppItem> open, bool automatic)
+    {
+        var names = NotificationPlanner.JoinNames(open.Select(a => a.Name).ToList());
+        return automatic ? $"Will update {names} once closed."
+            : $"{names} {(open.Count == 1 ? "is" : "are")} running, so {(open.Count == 1 ? "it was" : "they were")} left alone. \"{AppItem.CloseAndUpdate}\" closes and updates {(open.Count == 1 ? "it" : "each")}.";
     }
 
     // ---------- automatic updates of third-party apps ----------
@@ -1053,7 +1104,9 @@ public sealed class SuiteManager : INotifyPropertyChanged
             {
                 // Looked at again just before, since the person may have opened it meanwhile.
                 if (ThirdPartyAutoUpdate.Decide(CandidateFor(item), DateTimeOffset.UtcNow) != AutoUpdateDecision.Update) continue;
-                if (await AutoUpdateThirdPartyAsync(item) is { } error) failed.Add((item.Name, error));
+                var error = await AutoUpdateThirdPartyAsync(item);
+                if (item.BlockedByRunning) continue; // opened meanwhile; tried again at the next check
+                if (error is not null) failed.Add((item.Name, error));
                 else updated.Add((item.Name, item.ComparedInstalledVersion ?? item.Latest?.Version ?? ""));
             }
         }
@@ -1073,9 +1126,11 @@ public sealed class SuiteManager : INotifyPropertyChanged
         string? error = null;
         item.BeginWork("Updating automatically…");
         RebuildUpdatable();
+        item.BlockedByRunning = false;
         await _gate.WaitAsync();
         try
         {
+            if (await Task.Run(() => IsRunning(item))) { item.BlockedByRunning = true; return null; }
             StartupDiagnostics.Write($"Automatic update of {item.Name} from {from} to {to} with winget");
             // The agreements are accepted only because the person turned automatic updates on for this app.
             await Winget.UpgradeSilentlyAsync(item.Entry.WingetId, item.Name, acceptAgreements: CandidateFor(item).On, CancellationToken.None);
@@ -1209,11 +1264,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         }
     }
 
-    /// <summary>A background app that knows how to close itself, and whose program file Integra can find, can be stopped and started again without the person.</summary>
-    private static bool CanRestartForUpdate(AppItem item) =>
-        item.Entry.RunsInBackground
-        && (item.Record?.StopCommand is { Length: > 0 } || item.Entry.StopCommand.Length > 0)
-        && item.Record?.Path is { Length: > 0 };
+    private static bool CanRestartForUpdate(AppItem item) => AutoUpdateGate.ClosesAndReturns(item.Entry, item.Record);
 
     private static string AutoKey(AppItem item) => item.Id + "@" + item.Latest?.Version;
 

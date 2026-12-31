@@ -58,33 +58,3 @@ public class SelfUpdateBackoffTests
         Assert.True(backoff.ShouldAttempt("1.2.0", T0));
     }
 }
-
-public class AutoUpdateGateTests
-{
-    [Fact]
-    public void Running_app_must_wait()
-    {
-        Assert.True(AutoUpdateGate.MustWaitForExit("Capta.exe", name => name == "Capta.exe"));
-    }
-
-    [Fact]
-    public void Closed_app_can_be_updated()
-    {
-        Assert.False(AutoUpdateGate.MustWaitForExit("Capta.exe", _ => false));
-    }
-
-    [Fact]
-    public void Restartable_background_app_never_waits()
-    {
-        Assert.False(AutoUpdateGate.MustWaitForExit("Porta.exe", _ => true, canRestart: true));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void Unknown_executable_is_not_treated_as_running(string? exe)
-    {
-        Assert.False(AutoUpdateGate.MustWaitForExit(exe, _ => true));
-    }
-}

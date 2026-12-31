@@ -33,9 +33,9 @@ public class SharpIconAndRestartTests
     public void An_update_starts_the_new_copy_only_after_that_wait()
     {
         var suite = Source("ViewModels/SuiteManager.cs");
-        int wait = suite.IndexOf("!await AppStopper.WaitUntilGoneAsync(", StringComparison.Ordinal);
-        int start = suite.IndexOf("InstallerService.Open(item.Entry, record, item.Entry.BackgroundLaunchArgs)", StringComparison.Ordinal);
-        Assert.True(wait > 0 && start > wait);
+        int check = suite.IndexOf("var runsNow = await Task.Run(() => RunningApps.IsRunning(item.Entry, record));", StringComparison.Ordinal);
+        int start = suite.IndexOf("else if (wasRunning && !runsNow) Reopen(item, record);", StringComparison.Ordinal);
+        Assert.True(check > 0 && start > check);
     }
 
     [Fact]
