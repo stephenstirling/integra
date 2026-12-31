@@ -58,6 +58,7 @@ public static class ReleaseManifest
         var signerThumbprint = Required(m.SignerThumbprint, "signerThumbprint");
         var minWindows = Required(m.MinWindows, "minWindows");
         var stopCommand = m.StopCommand ?? "";
+        var registerCommand = m.RegisterCommand ?? "";
 
         if (!id.Equals(entry.Id, StringComparison.OrdinalIgnoreCase)) throw Bad($"is for '{id}', not '{entry.Id}'");
         if (!repo.Equals(entry.RepoSlug, StringComparison.OrdinalIgnoreCase)) throw Bad($"names the repository '{repo}', not '{entry.RepoSlug}'");
@@ -69,6 +70,7 @@ public static class ReleaseManifest
         if (assetPattern.IndexOfAny(new[] { '/', '\\' }) >= 0) throw Bad("has an invalid 'assetPattern'");
         if (NormalizeThumbprint(signerThumbprint) is null) throw Bad("has no valid 'signerThumbprint' (40 hex characters)");
         if (stopCommand.Length > 0 && ParseStopCommand(stopCommand, exe) is null) throw Bad("has a 'stopCommand' Integra won't run (it must be the app's exe plus simple --switches)");
+        if (registerCommand.Length > 0 && AppCommand.Switches(registerCommand, exe) is null) throw Bad("has a 'registerCommand' Integra won't run (it must be the app's exe plus one or more simple --switches)");
 
         if (!Version.TryParse(minWindows, out var min)) throw Bad($"has an invalid 'minWindows' ('{minWindows}')");
         if (windows < min)

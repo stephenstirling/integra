@@ -14,6 +14,7 @@ public sealed class AppUninstallCleanupTests : IDisposable
 {
     private readonly string _work = Path.Combine(Path.GetTempPath(), "integra-cleanup-" + Guid.NewGuid().ToString("N"));
     private readonly string _originalRoot = AppPaths.Root;
+    private readonly Func<bool> _originalIsAdministrator = AppCommand.IsAdministrator;
 
     private static readonly CatalogEntry App = new()
     {
@@ -24,11 +25,13 @@ public sealed class AppUninstallCleanupTests : IDisposable
     {
         Directory.CreateDirectory(_work);
         AppPaths.Root = Path.Combine(_work, "IntegraData");
+        AppCommand.IsAdministrator = () => false; // a build machine runs everything as administrator
     }
 
     public void Dispose()
     {
         AppPaths.Root = _originalRoot;
+        AppCommand.IsAdministrator = _originalIsAdministrator;
         try { Directory.Delete(_work, recursive: true); } catch (IOException) { }
     }
 
@@ -90,12 +93,11 @@ public sealed class AppUninstallCleanupTests : IDisposable
     }
 
     [Fact]
-    public void The_catalogue_has_it_for_Porta_from_0_5_7_and_for_no_other_app()
+    public void The_catalogue_has_it_for_Porta_and_Arca_from_the_version_that_knows_it_and_for_no_other_app()
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Integra", "Assets", "catalog.json")));
-        var with = Assert.Single(doc.RootElement.EnumerateArray(), e => e.TryGetProperty("uninstallCommand", out _));
-        Assert.Equal("porta", with.GetProperty("id").GetString());
-        Assert.Equal("Porta.exe --uninstall-cleanup", with.GetProperty("uninstallCommand").GetString());
-        Assert.Equal("0.5.7", with.GetProperty("uninstallCommandSince").GetString());
+        var with = doc.RootElement.EnumerateArray().Where(e => e.TryGetProperty("uninstallCommand", out _))
+            .Select(e => $"{e.GetProperty("id")}: {e.GetProperty("uninstallCommand")} since {e.GetProperty("uninstallCommandSince")}");
+        Assert.Equal(new[] { "porta: Porta.exe --uninstall-cleanup since 0.5.7", "arca: Arca.exe --unregister since 0.2.0" }, with);
     }
 }

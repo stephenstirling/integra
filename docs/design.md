@@ -83,6 +83,7 @@ The Windows startup option writes one value under the current user's HKCU\Softwa
 | `Services/ReleaseManifest.cs`, `Models/AppManifest.cs` | Reads and checks a release's `integra-app.json`; picks the file; both checksums |
 | `Services/SignatureVerifier.cs` | Checks an exe's signature is intact and made by the expected certificate |
 | `Services/AppStopper.cs` | Closes a running app with its `stopCommand` and waits for it to go |
+| `Services/AppCommand.cs`, `AppRegistration.cs`, `AppUninstallCleanup.cs` | Run an app's own `registerCommand` or uninstall command: plain switches, a time limit, never as administrator |
 | `Services/SettingsService.cs` | Settings and the installed-apps list, as JSON in `%LOCALAPPDATA%\Integra` |
 | `ViewModels/AppItem.cs`, `SuiteManager.cs` | State the pages bind to; check, install, update, uninstall |
 | `Pages/` | Apps, Updates, Settings |

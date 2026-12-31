@@ -30,6 +30,22 @@ public class ReleaseManifestTests
     public void A_matching_manifest_is_accepted() => ReleaseManifest.Validate(Good(), Porta, Release, Win11);
 
     [Theory]
+    [InlineData(null, true)]                                  // optional
+    [InlineData("", true)]
+    [InlineData("Porta.exe --register", true)]
+    [InlineData("Porta.exe", false)]                          // would just open the app
+    [InlineData("powershell.exe --register", false)]
+    [InlineData("Porta.exe --register C:\\x.dll", false)]
+    [InlineData("Porta.exe --register & calc", false)]
+    public void A_register_command_must_be_the_apps_own_program_with_plain_switches(string? command, bool accepted)
+    {
+        var m = Good();
+        typeof(AppManifest).GetProperty(nameof(AppManifest.RegisterCommand))!.SetValue(m, command);
+        if (accepted) ReleaseManifest.Validate(m, Porta, Release, Win11);
+        else Assert.Contains("'registerCommand'", Reason(() => ReleaseManifest.Validate(m, Porta, Release, Win11)));
+    }
+
+    [Theory]
     [InlineData("manifest")]
     [InlineData("catalog entry")]
     [InlineData("release")]
