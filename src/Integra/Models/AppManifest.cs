@@ -3,7 +3,7 @@ namespace Integra.Models;
 /// <summary>
 /// The <c>integra-app.json</c> file an app attaches to each GitHub release (first used by Porta).
 /// Integra reads these fields: schema, id, repo, assetPattern, checksumAsset, signerThumbprint, exe, minWindows,
-/// arch, stopCommand, version and tag. <see cref="InstallDir"/> and <see cref="DataDir"/> are hints only: Integra
+/// arch, stopCommand, registerCommand, version and tag. <see cref="InstallDir"/> and <see cref="DataDir"/> are hints only: Integra
 /// installs into its own folder and never touches the app's data.
 /// </summary>
 public sealed class AppManifest
@@ -27,6 +27,11 @@ public sealed class AppManifest
     public string DataDir { get; init; } = "";
     /// <summary>How to close a running copy, e.g. "Porta.exe --quit".</summary>
     public string StopCommand { get; init; } = "";
+    /// <summary>
+    /// Optional: how this version points Windows at itself ("Arca.exe --register": Open with, right-click menus). Integra runs
+    /// it after installing, updating or going back to this version. It must not open a window, and must exit by itself.
+    /// </summary>
+    public string RegisterCommand { get; init; } = "";
     /// <summary>Added by the release workflow: the release's version and tag, and the exact zip name.</summary>
     public string Version { get; init; } = "";
     public string Tag { get; init; } = "";

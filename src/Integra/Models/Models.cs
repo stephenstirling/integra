@@ -166,6 +166,8 @@ public sealed class InstallRecord
     public string AssetName { get; set; } = "";
     /// <summary>Portable apps released with an integra-app.json: how to close this installed version (e.g. "Porta.exe --quit"). Null when its release had none.</summary>
     public string? StopCommand { get; set; }
+    /// <summary>How this version points Windows at itself, from its integra-app.json (e.g. "Arca.exe --register"). Null when it has none.</summary>
+    public string? RegisterCommand { get; set; }
     /// <summary>Apps released with an integra-app.json: the certificate thumbprint the portable exe or the setup was verified against.</summary>
     /// <summary>Set when winget installed this app, so Uninstall goes through winget too.</summary>
     public string? WingetId { get; set; }
@@ -191,6 +193,8 @@ public sealed class InstallHistoryEntry
     public string ExeName { get; set; } = "";
     public string AssetName { get; set; } = "";
     public string? StopCommand { get; set; }
+    /// <summary>How this version points Windows at itself, from its integra-app.json (e.g. "Arca.exe --register"). Null when it has none.</summary>
+    public string? RegisterCommand { get; set; }
     public string SignerThumbprint { get; set; } = "";
     public DateTimeOffset InstalledAt { get; set; }
 }

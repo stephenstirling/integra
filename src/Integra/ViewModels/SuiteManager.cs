@@ -865,7 +865,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
             var record = await _installer.InstallAsync(item.Entry, release, previous, progress, StageFor(item), CancellationToken.None, silent);
             record.History = InstallerService.HistoryAfterInstall(previous, record);
 
-            _store.Set(record);
+            await AppRegistration.SaveAndRegisterAsync(_store, record, StageFor(item));
             item.Record = record;
             Record(item, kind, fromVersion, record.Version, automatic);
             ForgetAutoFailures(item);
@@ -1227,7 +1227,7 @@ public sealed class SuiteManager : INotifyPropertyChanged
         try
         {
             var restored = await _installer.RestorePortableAsync(item.Entry, current, historyItem.Version, StageFor(item), CancellationToken.None);
-            _store.Set(restored);
+            await AppRegistration.SaveAndRegisterAsync(_store, restored, StageFor(item));
             item.Record = restored;
             item.ActionError = null;
             Record(item, ActivityKind.RolledBack, current.Version, restored.Version);

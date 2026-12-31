@@ -48,7 +48,9 @@
     "repo": "arca",
     "order": 5,
     "icon": "ms-appx:///Assets/Apps/arca.png",
-    "defaultFor": "ZIP, 7z and RAR archives"
+    "defaultFor": "ZIP, 7z and RAR archives",
+    "uninstallCommand": "Arca.exe --unregister",
+    "uninstallCommandSince": "0.2.0"
   },
   {
     "id": "artcraft",

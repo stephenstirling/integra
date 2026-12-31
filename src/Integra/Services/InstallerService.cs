@@ -112,7 +112,7 @@ public sealed class InstallerService
                 ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
                 ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
                 ".exe" when entry.Tool is not null => await InstallToolAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, setupSigner, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, setupSigner, manifest, stage, ct).ConfigureAwait(false),
             };
         }
         finally
@@ -307,6 +307,7 @@ public sealed class InstallerService
             ExeName = Path.GetFileName(exe),
             AssetName = fileName,
             StopCommand = manifest is { StopCommand.Length: > 0 } ? manifest.StopCommand : null,
+            RegisterCommand = manifest is { RegisterCommand.Length: > 0 } ? manifest.RegisterCommand : null,
             SignerThumbprint = manifest is null ? null : ReleaseManifest.NormalizeThumbprint(manifest.SignerThumbprint),
             InstalledAt = DateTimeOffset.UtcNow,
         };
@@ -359,7 +360,7 @@ public sealed class InstallerService
             history.Insert(0, new InstallHistoryEntry
             {
                 Version = previous.Version, Path = oldPath, ExeName = previous.ExeName ?? Path.GetFileName(oldPath),
-                AssetName = previous.AssetName, StopCommand = previous.StopCommand,
+                AssetName = previous.AssetName, StopCommand = previous.StopCommand, RegisterCommand = previous.RegisterCommand,
                 SignerThumbprint = oldSigner, InstalledAt = previous.InstalledAt,
             });
         }
@@ -447,7 +448,7 @@ public sealed class InstallerService
 
     private static async Task<InstallRecord> RunSetupAsync(
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing, string file, string fileName, string ext, bool silent,
-        string? signer, Action<string> stage, CancellationToken ct)
+        string? signer, AppManifest? manifest, Action<string> stage, CancellationToken ct)
     {
         // A copy Integra unpacked earlier (the app before it had a setup) must be closed before its folder goes.
         if (existing is { Kind: InstallKind.Portable })
@@ -505,6 +506,7 @@ public sealed class InstallerService
             Path = seen?.Path,
             ExeName = seen?.ExeName,
             StopCommand = entry.StopCommand.Length > 0 ? entry.StopCommand : null,
+            RegisterCommand = manifest is { RegisterCommand.Length: > 0 } ? manifest.RegisterCommand : null,
             AssetName = fileName,
             SignerThumbprint = signer,
             InstalledAt = DateTimeOffset.UtcNow,
@@ -732,7 +734,7 @@ public sealed class InstallerService
             history.Insert(0, new InstallHistoryEntry
             {
                 Version = current.Version, Path = currentPath, ExeName = current.ExeName ?? Path.GetFileName(currentPath),
-                AssetName = current.AssetName, StopCommand = current.StopCommand,
+                AssetName = current.AssetName, StopCommand = current.StopCommand, RegisterCommand = current.RegisterCommand,
                 SignerThumbprint = current.SignerThumbprint, InstalledAt = current.InstalledAt,
             });
         }
@@ -741,7 +743,7 @@ public sealed class InstallerService
         {
             Id = entry.Id, Kind = InstallKind.Portable, Version = target.Version,
             Path = targetExe, ExeName = target.ExeName, AssetName = target.AssetName,
-            StopCommand = target.StopCommand, SignerThumbprint = target.SignerThumbprint,
+            StopCommand = target.StopCommand, RegisterCommand = target.RegisterCommand, SignerThumbprint = target.SignerThumbprint,
             InstalledAt = target.InstalledAt,
             History = history.Take(3).ToList(),
         };

@@ -95,6 +95,11 @@ uses it instead of guessing, and checks much more before installing:
   version's description (for Porta, `Porta.exe --quit`: only the app's own exe plus plain `--switches` are allowed),
   waits for exit code 0, and checks the app has really gone. If the app is still running, or the installed version
   came without a stop command (Porta v0.1.0), nothing is closed and Integra says "Close Porta first".
+- **Pointing Windows at the new version:** each version of a zip app has its own folder, so "Open with", right-click menus
+  and sign-in entries keep naming the old one until the app writes them again. An app can name an optional
+  `registerCommand` (Arca: `Arca.exe --register`); Integra runs it after installing, updating or going back to that
+  version. The same rules hold as for `stopCommand`, with at least one switch. It must open no window and exit by itself:
+  after 20 seconds Integra ends it. It never runs as administrator, and the install stands even if it fails.
 
 Releases without an `integra-app.json` are installed as described above, with only GitHub's checksum to go on.
 
@@ -111,7 +116,7 @@ Releases without an `integra-app.json` are installed as described above, with on
 - **Recent activity** (Updates page): what Integra installed, updated, repaired, rolled back or removed, whether automatically, and why anything failed; also apps that updated themselves and Vencord being dropped by a Discord update. Kept in `%LOCALAPPDATA%\Integra\activity.json` (newest 500), never sent anywhere; **Clear** empties it. **Copy diagnostics** includes the last 20 entries without failure reasons.
 - **Notification area**: closing the window leaves Integra's icon by the clock, so checks and automatic updates keep going. Click it to bring the window back; right-click for **Check for updates now**, **Install updates**, **Repair** (when Discord dropped Vencord) and **Exit Integra**. Starting Integra again, or a start at sign-in, reaches the copy already running. Settings > Windows startup can switch this off.
 - **Notifications**: Windows notifications say when an update needs you (automatic updates off, or an app Integra won't update unattended), what automatic updates did or why one failed, and when an app needs repair. Each is said once; their buttons update, repair or open Integra. Settings can switch them off.
-- **Uninstall safety**: Integra removes only files it installed. If it merely detected an app installed elsewhere, the action is labelled **Manage in Windows** and opens Windows Settings instead of pretending Integra can uninstall it. Before removing Porta (0.5.7 or newer) Integra runs `Porta.exe --uninstall-cleanup`, so Porta takes its own sign-in task and startup entry with it.
+- **Uninstall safety**: Integra removes only files it installed. If it merely detected an app installed elsewhere, the action is labelled **Manage in Windows** and opens Windows Settings instead of pretending Integra can uninstall it. Before removing Porta (0.5.7 or newer) Integra runs `Porta.exe --uninstall-cleanup`, so Porta takes its own sign-in task and startup entry with it, and before removing Arca (0.2.0 or newer) `Arca.exe --unregister`, for its "Open with" and File Explorer entries. These run under the same rules as `registerCommand`.
 
 Integra manages the apps it installed itself. An app already installed another way (Store, own installer) isn't detected.
 
