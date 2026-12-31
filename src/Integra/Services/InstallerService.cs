@@ -101,12 +101,18 @@ public sealed class InstallerService
                 throw new UserFacingException($"The downloaded {fileName} doesn't match the checksum in the release, so it was thrown away.");
 
             var ext = Path.GetExtension(fileName).ToLowerInvariant();
+            string? setupSigner = null;
+            if (manifest is not null && ext == ".exe" && entry.Tool is null)
+            {
+                stage("Checking the signature…");
+                setupSigner = await Task.Run(() => RequireSetupSigner(file, manifest, existing), ct).ConfigureAwait(false);
+            }
             return ext switch
             {
                 ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
                 ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
                 ".exe" when entry.Tool is not null => await InstallToolAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, setupSigner, stage, ct).ConfigureAwait(false),
             };
         }
         finally
@@ -421,9 +427,27 @@ public sealed class InstallerService
 
     // ----- setup exe / msi -----
 
+    /// <summary>
+    /// Before a setup program described by an integra-app.json runs: it must be validly signed by the certificate
+    /// the manifest names and, when the installed version came from such a signed setup, by that same certificate,
+    /// so a release published by someone else can't replace it. Returns the thumbprint to record. The certificate
+    /// is never trusted or added to Windows; only its thumbprint is compared.
+    /// </summary>
+    public static string RequireSetupSigner(string setupPath, AppManifest manifest, InstallRecord? existing)
+    {
+        var expected = ReleaseManifest.NormalizeThumbprint(manifest.SignerThumbprint)
+            ?? throw new UserFacingException($"{Path.GetFileName(setupPath)} has no valid signer in its release description, so Integra won't run it.");
+        if (existing is { Kind: InstallKind.Installer, SignerThumbprint: { Length: > 0 } pinned }
+            && !string.Equals(ReleaseManifest.NormalizeThumbprint(pinned), expected, StringComparison.OrdinalIgnoreCase))
+            throw new UserFacingException(
+                $"{Path.GetFileName(setupPath)} is signed by a different certificate ({expected}) than the version you have ({pinned}), so Integra won't run it.");
+        SignatureVerifier.RequireSigner(setupPath, expected);
+        return expected;
+    }
+
     private static async Task<InstallRecord> RunSetupAsync(
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing, string file, string fileName, string ext, bool silent,
-        Action<string> stage, CancellationToken ct)
+        string? signer, Action<string> stage, CancellationToken ct)
     {
         // A copy Integra unpacked earlier (the app before it had a setup) must be closed before its folder goes.
         if (existing is { Kind: InstallKind.Portable })
@@ -482,6 +506,7 @@ public sealed class InstallerService
             ExeName = seen?.ExeName,
             StopCommand = entry.StopCommand.Length > 0 ? entry.StopCommand : null,
             AssetName = fileName,
+            SignerThumbprint = signer,
             InstalledAt = DateTimeOffset.UtcNow,
         };
     }
@@ -494,7 +519,7 @@ public sealed class InstallerService
             {
                 Id = record.Id, Kind = record.Kind, Version = record.Version, Path = record.Path,
                 ExeName = record.ExeName, StopCommand = entry.StopCommand, AssetName = record.AssetName,
-                InstalledAt = record.InstalledAt,
+                SignerThumbprint = record.SignerThumbprint, InstalledAt = record.InstalledAt,
             };
 
     /// <summary>

@@ -75,7 +75,7 @@ public static class ReleaseManifest
             throw new UserFacingException($"{entry.Name} {release.Tag} needs Windows {min} or newer. This PC has {windows}.");
     }
 
-    /// <summary>The release file to download, chosen with the manifest's assetPattern.</summary>
+    /// <summary>The release file to download, chosen with the manifest's assetPattern: a .zip or a setup .exe.</summary>
     public static ReleaseAsset PickAsset(AppManifest m, ReleaseInfo release)
     {
         var pattern = GlobToRegex(m.AssetPattern);
@@ -83,8 +83,9 @@ public static class ReleaseManifest
         if (!string.IsNullOrEmpty(m.Asset)) matches = matches.Where(a => a.Name.Equals(m.Asset, StringComparison.Ordinal)).ToList();
         if (matches.Count != 1)
             throw new UserFacingException($"{m.Name} {release.Tag}: expected exactly one file matching '{m.AssetPattern}' but found {matches.Count}.");
-        if (!matches[0].Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            throw new UserFacingException($"{m.Name} {release.Tag}: Integra only installs the .zip build described by {FileName}.");
+        // A portable .zip (Porta) or a setup program (Scripta); InstallerService checks the signer of either.
+        if (!matches[0].Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && !matches[0].Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            throw new UserFacingException($"{m.Name} {release.Tag}: Integra only installs the .zip or setup .exe described by {FileName}.");
         return matches[0];
     }
 
