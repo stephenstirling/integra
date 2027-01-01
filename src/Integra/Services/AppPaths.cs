@@ -10,6 +10,8 @@ public static class AppPaths
 
     public static string SettingsFile => Path.Combine(Root, "settings.json");
     public static string InstalledFile => Path.Combine(Root, "installed.json");
+    /// <summary>The one copy of installed.json, used when that file is missing or damaged.</summary>
+    public static string InstalledBackupFile => Path.Combine(Root, "installed.backup.json");
     public static string TokenFile => Path.Combine(Root, "github-token.bin");
     /// <summary>Logos the person adds themselves, named &lt;app id&gt;.png.</summary>
     public static string Icons => Path.Combine(Root, "Icons");
@@ -52,19 +54,24 @@ public static class JsonFile
     private static readonly Dictionary<string, string> Waiting = new(StringComparer.OrdinalIgnoreCase);
     private static bool _retrying;
 
-    public static T Load<T>(string path, Func<T> fallback)
+    public static T Load<T>(string path, Func<T> fallback) => TryLoad<T>(path, out var value) ? value : fallback();
+
+    /// <summary>False when the file is missing, damaged or held by another program for too long; the last two are logged.</summary>
+    public static bool TryLoad<T>(string path, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
     {
+        value = default;
         try
         {
-            var text = ReadText(path);
-            return text is null ? fallback() : JsonSerializer.Deserialize<T>(text, Options) ?? fallback();
+            if (ReadText(path) is not { } text) return false;
+            value = JsonSerializer.Deserialize<T>(text, Options);
+            if (value is null) StartupDiagnostics.Write($"{Path.GetFileName(path)} is empty.");
         }
         catch (Exception ex)
         {
             // A damaged settings file must never stop the app from starting.
             StartupDiagnostics.Write($"Couldn't read {Path.GetFileName(path)} ({ex.GetType().Name}).");
-            return fallback();
         }
+        return value is not null;
     }
 
     /// <summary>Null when there is no such file. A file another program holds is waited for: taken as empty, the next save would wipe it.</summary>
@@ -153,7 +160,11 @@ public static class JsonFile
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 var tmp = path + ".tmp";
-                File.WriteAllText(tmp, text);
+                using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    file.Write(System.Text.Encoding.UTF8.GetBytes(text));
+                    file.Flush(flushToDisk: true); // so a power cut can't leave an empty file under the real name
+                }
                 File.Move(tmp, path, overwrite: true);
                 Waiting.Remove(path);
             }

@@ -106,4 +106,51 @@ public sealed class SavingWhileReadTests : IDisposable
         Assert.Equal("1.0.7", new InstallStore().Get("sample")?.Version);
         letGo.Wait();
     }
+
+    // ----- the backup copy -----
+
+    public static TheoryData<string?> Damage => new() { null, "", "null", "[{\"Id\":\"sam", "[null]", new string('\0', 300), "{}" };
+
+    [Theory, MemberData(nameof(Damage))]
+    public void A_missing_or_damaged_list_comes_back_from_its_backup_copy(string? left)
+    {
+        new InstallStore().Set(App(7));
+        if (left is null) File.Delete(AppPaths.InstalledFile);
+        else File.WriteAllText(AppPaths.InstalledFile, left);
+
+        Assert.Equal("1.0.7", new InstallStore().Get("sample")?.Version);
+        Assert.Contains("1.0.7", File.ReadAllText(AppPaths.InstalledFile)); // and the list itself is whole again
+    }
+
+    [Fact]
+    public void A_damaged_backup_never_replaces_a_good_list_and_is_made_again()
+    {
+        new InstallStore().Set(App(7));
+        File.WriteAllText(AppPaths.InstalledBackupFile, "[{");
+        Assert.Equal("1.0.7", new InstallStore().Get("sample")?.Version);
+        Assert.Contains("1.0.7", File.ReadAllText(AppPaths.InstalledBackupFile));
+    }
+
+    [Fact]
+    public void A_list_from_before_gets_its_backup_as_integra_starts()
+    {
+        new InstallStore().Set(App(7));
+        File.Delete(AppPaths.InstalledBackupFile);
+        _ = new InstallStore();
+        Assert.Contains("1.0.7", File.ReadAllText(AppPaths.InstalledBackupFile));
+    }
+
+    [Fact]
+    public void An_app_that_was_removed_doesnt_come_back_and_there_is_only_one_backup()
+    {
+        var store = new InstallStore();
+        store.Set(App(7));
+        store.Remove("sample");
+        File.Delete(AppPaths.InstalledFile);
+        Assert.Null(new InstallStore().Get("sample"));
+        Assert.Equal(["installed.backup.json", "installed.json"], Directory.GetFiles(_work).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void With_neither_file_integra_starts_with_an_empty_list() => Assert.Null(new InstallStore().Get("sample"));
 }

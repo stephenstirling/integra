@@ -54,13 +54,33 @@ public sealed class InstallStore
 
     public InstallStore()
     {
-        var list = JsonFile.Load(AppPaths.InstalledFile, () => new List<InstallRecord>());
+        var list = Load();
         foreach (var record in list)
             record.History ??= new List<InstallHistoryEntry>();
         _records = list.Where(r => !string.IsNullOrWhiteSpace(r.Id))
                        .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
                        .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>The list, or its backup copy when the list is missing or damaged. Whichever was good is written to both files.</summary>
+    private static List<InstallRecord> Load()
+    {
+        if (TryLoad(AppPaths.InstalledFile) is { } list)
+        {
+            if (TryLoad(AppPaths.InstalledBackupFile) is not { } copy || !Same(list, copy)) JsonFile.Save(AppPaths.InstalledBackupFile, list);
+            return list;
+        }
+        if (TryLoad(AppPaths.InstalledBackupFile) is not { } backup) return [];
+        StartupDiagnostics.Write("installed.json was missing or damaged, so Integra used its backup copy.");
+        JsonFile.Save(AppPaths.InstalledFile, backup);
+        return backup;
+    }
+
+    private static List<InstallRecord>? TryLoad(string path) =>
+        JsonFile.TryLoad<List<InstallRecord>>(path, out var list) && !list.Contains(null!) ? list : null;
+
+    private static bool Same(List<InstallRecord> a, List<InstallRecord> b) =>
+        System.Text.Json.JsonSerializer.Serialize(a, JsonFile.Options) == System.Text.Json.JsonSerializer.Serialize(b, JsonFile.Options);
 
     /// <summary>Raised after a record is added, replaced or removed.</summary>
     public event EventHandler? Changed;
@@ -80,7 +100,9 @@ public sealed class InstallStore
 
     private void Save()
     {
-        JsonFile.Save(AppPaths.InstalledFile, _records.Values.ToList());
+        var list = _records.Values.ToList();
+        JsonFile.Save(AppPaths.InstalledFile, list);
+        JsonFile.Save(AppPaths.InstalledBackupFile, list);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
