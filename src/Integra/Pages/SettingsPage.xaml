@@ -33,8 +33,8 @@
                       AutomationProperties.Name="Settings section" />
             <Grid>
                 <TextBox x:Name="SearchBox" PlaceholderText="Search settings" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"
-                         AutomationProperties.Name="Search settings" />
-                <TextBlock x:Name="SearchKeys" Text="Ctrl+F" Style="{StaticResource IntegraQuietCaption}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         AutomationProperties.Name="Search settings" AutomationProperties.AcceleratorKey="Ctrl+F" />
+                <TextBlock x:Name="SearchKeys" Text="Ctrl+F" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"
                            Margin="0,0,12,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
             </Grid>
             <TextBlock x:Name="SearchSummary" Visibility="Collapsed" Style="{StaticResource IntegraQuietCaption}" AutomationProperties.LiveSetting="Polite" />

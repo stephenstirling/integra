@@ -141,6 +141,31 @@ public class Integra060Tests
         Assert.Contains("AutomationProperties.SetHelpText(button, reason);", code);
     }
 
+    // ----- shortcuts and the details panel -----
+
+    [Fact]
+    public void A_page_with_shortcuts_shows_no_floating_label_and_names_ctrl_f_in_its_search_box()
+    {
+        foreach (var page in new[] { "AppsPage", "UpdatesPage", "SettingsPage" })
+        {
+            var xaml = RepoFile($"src/Integra/Pages/{page}.xaml");
+            if (!xaml.Contains("<KeyboardAccelerator ")) continue;
+            Assert.Contains("KeyboardAcceleratorPlacementMode=\"Hidden\"", xaml);
+            if (!xaml.Contains("Key=\"F\" Modifiers=\"Control\"")) continue;
+            Assert.Contains("x:Name=\"SearchKeys\" Text=\"Ctrl+F\"", xaml);
+            Assert.Contains("AutomationProperties.AcceleratorKey=\"Ctrl+F\"", xaml);
+        }
+        Assert.DoesNotContain("<KeyboardAccelerator ", RepoFile("src/Integra/MainWindow.xaml"));
+    }
+
+    [Fact]
+    public void A_closed_message_in_the_details_panel_leaves_no_gap()
+    {
+        var bars = Regex.Matches(RepoFile("src/Integra/Pages/AppsPage.xaml"), "<InfoBar\\b[^>]*>").Select(m => m.Value).ToList();
+        Assert.NotEmpty(bars);
+        Assert.All(bars, bar => Assert.Equal(Regex.Match(bar, "IsOpen=(\"[^\"]+\")").Groups[1].Value, Regex.Match(bar, "Visibility=(\"[^\"]+\")").Groups[1].Value));
+    }
+
     // ----- settings -----
 
     [Theory]

@@ -42,8 +42,15 @@ public sealed partial class AppsPage : Page
     {
         if (string.IsNullOrEmpty(SearchBox.Text)) return;
         SearchBox.Text = "";
+        RefreshVisibleApps(); // TextChanged only refreshes for typed text
         args.Handled = true;
     }
+
+    private void SearchBox_SizeChanged(object sender, SizeChangedEventArgs e) => ShowSearchKeys();
+
+    /// <summary>"Ctrl+F" shows faintly in the empty box, when there is room beside "Search apps…".</summary>
+    private void ShowSearchKeys() =>
+        SearchKeys.Visibility = string.IsNullOrEmpty(SearchBox.Text) && SearchBox.ActualWidth >= 180 ? Visibility.Visible : Visibility.Collapsed;
 
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
@@ -97,6 +104,7 @@ public sealed partial class AppsPage : Page
 
     private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
+        ShowSearchKeys();
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
             RefreshVisibleApps();
     }
