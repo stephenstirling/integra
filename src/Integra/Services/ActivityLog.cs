@@ -80,7 +80,7 @@ public sealed class ActivityEntry
 
 /// <summary>
 /// The record of what Integra did to each app and what the apps did themselves, newest first, in activity.json beside the
-/// settings. Keeps the newest <see cref="MaxEntries"/>. Thread-safe; a write that fails is dropped (history is a convenience).
+/// settings. Keeps the newest <see cref="MaxEntries"/>. Thread-safe; <see cref="JsonFile"/> keeps a write that fails and tries it again.
 /// </summary>
 public sealed class ActivityLog
 {
@@ -115,8 +115,7 @@ public sealed class ActivityLog
         {
             _entries.Insert(0, entry);
             if (_entries.Count > MaxEntries) _entries.RemoveRange(MaxEntries, _entries.Count - MaxEntries);
-            try { JsonFile.Save(_path, _entries); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            JsonFile.Save(_path, _entries);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -126,8 +125,7 @@ public sealed class ActivityLog
         lock (_gate)
         {
             _entries.Clear();
-            try { JsonFile.Save(_path, _entries); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            JsonFile.Save(_path, _entries);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }

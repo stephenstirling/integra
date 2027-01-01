@@ -234,6 +234,7 @@ public partial class App : Application
         _tray?.Dispose();
         _tray = null;
         MainWindow?.Close();
+        JsonFile.Flush(); // an install or setting still waiting to be saved
         Exit();
     }
 
