@@ -31,6 +31,9 @@ public partial class App : Application
         UnhandledException += (_, args) =>
             StartupDiagnostics.RecordException("Unhandled WinUI exception", args.Exception);
         InitializeComponent();
+        // Otherwise high contrast paints a box behind every text. Integra's texts use Windows' own pairs of colors
+        // (HighContrastTests). WinUI ignores this when it is written in App.xaml.
+        HighContrastAdjustment = ApplicationHighContrastAdjustment.None;
         StartupDiagnostics.Write("WinUI App constructed.");
     }
 

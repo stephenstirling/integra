@@ -30,8 +30,7 @@
             <StackPanel Spacing="0">
                 <TextBlock Text="{x:Bind SectionTitle, Mode=OneWay}"
                            Visibility="{x:Bind HasSectionTitle, Mode=OneWay}"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Style="{ThemeResource IntegraRowText}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
                            Margin="4,12,0,5" />
                 <Border Background="{x:Bind RowBackground, Mode=OneWay}">
                     <Grid ColumnSpacing="9" Padding="4,7">
@@ -53,16 +52,15 @@
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
                             <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Description}" Style="{ThemeResource IntegraRowText}"
+                                       FontSize="12" LineHeight="16" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                                 <Border Background="{x:Bind ChipBrush, Mode=OneWay}"
                                         CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
                                     <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11" />
                                 </Border>
                                 <TextBlock Text="Third party" FontSize="11" VerticalAlignment="Center" Visibility="{x:Bind IsThirdParty}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Style="{ThemeResource IntegraRowText}" />
                             </StackPanel>
                         </StackPanel>
 

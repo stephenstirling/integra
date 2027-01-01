@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Integra.Models;
 using Integra.Pages;
 using Integra.Services;
+using Integra.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -32,7 +33,7 @@ public sealed partial class MainWindow : Window
         TitleIcon.Source = Integra.Shell.SharpIcon.FromFile(AppPaths.ResolveAsset("Assets/Apps/integra.png"), 16);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleRow);
-        Activated += (_, e) => TitleText.Opacity = e.WindowActivationState == WindowActivationState.Deactivated ? 0.6 : 1;
+        Activated += (_, e) => TitleText.Opacity = e.WindowActivationState == WindowActivationState.Deactivated && !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast ? 0.6 : 1;
         // Windows' accent color or high contrast changed while Integra is open.
         _windowsColors.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(ApplyTheme);
 
@@ -484,6 +485,7 @@ public sealed partial class MainWindow : Window
             _ => ElementTheme.Default,
         };
         Integra.Shell.Accent.Apply(App.Suite.Settings.Current.AccentColor);
+        AppItem.UseTints(!new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
         RootGrid.RequestedTheme = theme;
         SyncToggle();
         ColorCaptionButtons();

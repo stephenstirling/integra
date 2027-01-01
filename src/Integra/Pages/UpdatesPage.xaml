@@ -8,6 +8,17 @@
     xmlns:pages="using:Integra.Pages">
 
     <Page.Resources>
+        <!-- These rows can't be selected, so high contrast doesn't fill the one under the mouse: its links would be lost in it. -->
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundPointerOver" Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundPressed" Color="{ThemeResource SystemColorButtonTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
         <!-- Rows fill the list's width, so long text wraps instead of running under the buttons. -->
         <Style x:Key="UpdatesListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -60,6 +71,7 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        </ResourceDictionary>
     </Page.Resources>
 
     <!-- The page spans the whole window, like Windows Settings: the scroll area reaches the window's right edge, so its scroll

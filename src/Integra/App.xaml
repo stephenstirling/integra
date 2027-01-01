@@ -11,7 +11,9 @@
                     <!-- Switches, progress, selection. In high contrast only the bar is ours; the rest stay Windows' own. Accent.cs gives it Integra's or Windows' accent color in dark and light mode. -->
                     <ResourceDictionary.ThemeDictionaries>
                         <ResourceDictionary x:Key="Default">
+                            <Style x:Key="IntegraRowText" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" /></Style>
                             <SolidColorBrush x:Key="IntegraMarkBrush" Color="#5F8BF0" />
+                            <SolidColorBrush x:Key="IntegraWindowBrush" Color="Transparent" />
                             <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="IntegraMarkBrush" />
                             <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="IntegraMarkBrush" />
                             <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="IntegraMarkBrush" />
@@ -27,7 +29,9 @@
                             <StaticResource x:Key="ProgressRingForegroundThemeBrush" ResourceKey="IntegraMarkBrush" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Light">
+                            <Style x:Key="IntegraRowText" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" /></Style>
                             <SolidColorBrush x:Key="IntegraMarkBrush" Color="#3B6FE0" />
+                            <SolidColorBrush x:Key="IntegraWindowBrush" Color="Transparent" />
                             <StaticResource x:Key="ToggleSwitchFillOn" ResourceKey="IntegraMarkBrush" />
                             <StaticResource x:Key="ToggleSwitchFillOnPointerOver" ResourceKey="IntegraMarkBrush" />
                             <StaticResource x:Key="ToggleSwitchFillOnPressed" ResourceKey="IntegraMarkBrush" />
@@ -42,7 +46,13 @@
                             <StaticResource x:Key="ProgressBarForeground" ResourceKey="IntegraMarkBrush" />
                             <StaticResource x:Key="ProgressRingForegroundThemeBrush" ResourceKey="IntegraMarkBrush" />
                         </ResourceDictionary>
-                        <ResourceDictionary x:Key="HighContrast"><SolidColorBrush x:Key="IntegraMarkBrush" Color="{ThemeResource SystemColorHighlightColor}" /></ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="IntegraWindowBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                            <!-- The bar stands on a row that is filled with the highlight color, so it takes the color Windows gives the text there. -->
+                            <SolidColorBrush x:Key="IntegraMarkBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                            <!-- No color of its own: text in a row takes the row's, which Windows changes when the row is selected or under the mouse. -->
+                            <Style x:Key="IntegraRowText" TargetType="TextBlock" />
+                        </ResourceDictionary>
                     </ResourceDictionary.ThemeDictionaries>
                 </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>

@@ -22,11 +22,9 @@ public sealed class AppItem : INotifyPropertyChanged
     private bool _isSelected;
 
     // Semi-transparent tints read well on both the light and dark theme.
-    private static readonly SolidColorBrush Gray = new(Color.FromArgb(0x40, 0x80, 0x80, 0x80));
-    private static readonly SolidColorBrush Green = new(Color.FromArgb(0x40, 0x2E, 0xA0, 0x43));
-    private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
-    private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
-    private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0x24, 0x80, 0x80, 0x80));
+    private static readonly Color GrayTint = Color.FromArgb(0x40, 0x80, 0x80, 0x80), GreenTint = Color.FromArgb(0x40, 0x2E, 0xA0, 0x43),
+        AmberTint = Color.FromArgb(0x55, 0xF5, 0xA6, 0x23), RedTint = Color.FromArgb(0x50, 0xE8, 0x11, 0x23), SelectedTint = Color.FromArgb(0x24, 0x80, 0x80, 0x80);
+    private static readonly SolidColorBrush Gray = new(GrayTint), Green = new(GreenTint), Amber = new(AmberTint), Red = new(RedTint), SelectedRow = new(SelectedTint);
     private static readonly SolidColorBrush UnselectedRow = new(Colors.Transparent);
 
     public AppItem(CatalogEntry entry)
@@ -135,6 +133,13 @@ public sealed class AppItem : INotifyPropertyChanged
         : $"{Name} stays on v{_record.Version.TrimStart('v', 'V')}. Integra won't install newer versions until you allow updates.";
     /// <summary>The button beside a row in the Updates page's set-aside list.</summary>
     public string RestoreText => _isKept ? "Allow updates" : "Restore";
+
+    /// <summary>In high contrast nothing is tinted: text stands on Windows' own colors, and the words say the status.</summary>
+    public static void UseTints(bool on)
+    {
+        foreach (var (brush, tint) in new[] { (Gray, GrayTint), (Green, GreenTint), (Amber, AmberTint), (Red, RedTint), (SelectedRow, SelectedTint) })
+            brush.Color = on ? tint : Colors.Transparent;
+    }
 
     /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
     public bool IsSelected => _isSelected;
