@@ -6,13 +6,13 @@ using Xunit;
 namespace Integra.Tests;
 
 /// <summary>
-/// Only logos whose owners' published rules allow Integra's use are bundled (docs/TRADEMARKS.md). The other
-/// third-party apps show the neutral icon until installed, then the installed program's own icon.
+/// No logo of a third-party app is bundled (docs/TRADEMARKS.md). Those
+/// apps show the neutral icon until installed, then the installed program's own icon.
 /// </summary>
 public class BrandLogoTests
 {
     /// <summary>Checked against each owner's rules in docs/TRADEMARKS.md; nothing goes here without that.</summary>
-    private static readonly string[] Allowed = { "vlc.png" };
+    private static readonly string[] Allowed = [];
 
     private static string RepoFile(string relative, [CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", relative));
@@ -32,7 +32,7 @@ public class BrandLogoTests
     [InlineData("steam", false)]
     [InlineData("chrome", false)]
     [InlineData("discord", false)]
-    [InlineData("vlc", true)]
+    [InlineData("vlc", false)]
     public void Apps_without_a_bundled_logo_fall_back(string id, bool bundled)
     {
         var personal = Path.Combine(Path.GetTempPath(), "integra-no-icons-" + Guid.NewGuid().ToString("N"));

@@ -193,7 +193,7 @@
     "order": 107,
     "icon": "ms-appx:///Assets/Apps/thirdparty.png",
     "source": "thirdParty",
-    "publisher": "Vendicated and contributors",
+    "publisher": "Vencord contributors",
     "license": "GPL-3.0",
     "homepage": "https://vencord.dev/download/",
     "selfUpdates": true,
