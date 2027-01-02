@@ -14,7 +14,10 @@ Fluent / WinUI 3, Mica backdrop, follows the system theme by default. There is *
 ```
 
 - Header: Integra icon + wordmark, **Apps**, **Updates**, spacer, light/dark switch (sun and moon icon), **Settings**.
-- The toggle shows the theme in effect. Clicking it saves an explicit Light or Dark. Settings > Theme can return it to *System*.
+- The title bar has the window's own dark or light background; Windows draws its three buttons (Snap layouts included). High contrast keeps Windows' colors.
+- The toggle shows the theme in effect. Clicking it saves an explicit Light or Dark. Settings > Appearance > Mode can return it to *Follow Windows*.
+- Accent color: Integra's blue `#3B6FE0` (default) or the Windows accent, each made readable in dark and light (`AccentPalette`). Green, amber and red only ever mean a status.
+- Every button that can be disabled sits in a `Shell/Why` frame that says why by mouse, keyboard and screen reader (`ButtonReasons`).
 
 ## Apps page (list + detail)
 
@@ -34,7 +37,9 @@ Fluent / WinUI 3, Mica backdrop, follows the system theme by default. There is *
 
 Statuses: **Not installed**, **Installed**, **Update available**, **Working…** (with progress), **Error** (with the reason in an InfoBar under the details).
 
-The list-row button is Install, Update, or Open depending on state. The detail panel has all three actions.
+The list-row button is Install, Update, or Open depending on state.
+
+Details panel, top to bottom: header; one row of buttons, with "…" for those that don't fit; facts (installed and latest version, publisher, who handles updates, installed on, last updated, path with Copy path); what's new; this app's recent activity. A fact Integra doesn't know is left out, label included. "Installed on" is kept through updates since 0.6.0; for older installs it comes from the activity list when it is still there.
 
 ## Third-party apps
 
@@ -55,10 +60,7 @@ Only apps with a release newer than the installed version, each with an Update b
 
 ## Settings
 
-- Theme: System / Light / Dark.
-- Automatically keep apps up to date (default **off**). Check interval 12 h or 24 h.
-- Start with Windows (default **off**) and Start minimized (default **off**, only affects the Windows startup launch).
-- Privacy blurb. About (version, link to the repository).
+Six sections with a search box (Ctrl+F): Appearance, Updates, Startup and notifications, Third-party apps, GitHub access, Help and about. In a narrow window a drop-down list replaces the menu on the left.
 
 ## Installation history
 
@@ -70,7 +72,9 @@ The Windows startup option writes one value under the current user's HKCU\Softwa
 
 - Checks run at every launch (latest versions are not saved between runs), then every interval while Integra is open.
 - Installs and removals run one at a time.
-- A running app is never replaced: Integra asks you to close it first.
+- A running app is never replaced (`RunningApps`), whether the update is automatic or clicked; this is checked again right before the files change. An automatic update leaves an open app for later, except a background app such as Porta that closes and comes back by itself. A click offers "Close it and update": Integra asks the app to close, never forces it, and changes nothing if it stays open.
+- Opening the Updates page looks for new versions if the last check was over 15 minutes ago. It installs nothing and doesn't move the regular check.
+- "Merged, not released yet" shows only with a saved GitHub token that may push to that app's repository.
 - Failures never close the window; the affected app shows an Error with a plain-language reason.
 
 ## Code map

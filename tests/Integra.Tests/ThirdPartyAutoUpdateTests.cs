@@ -197,7 +197,7 @@ public class ThirdPartyAutoUpdateTests : IDisposable
     public void Settings_and_each_details_page_have_the_switch_with_the_note_about_terms()
     {
         var settings = RepoFile("src/Integra/Pages/SettingsPage.xaml");
-        Assert.Contains("Header=\"Update third-party apps automatically\"", settings);
+        Assert.Contains("Title=\"Update third-party apps automatically\"", settings);
         Assert.Contains("Off by default. Turning it on lets Integra accept each app's installer terms", settings);
         var details = RepoFile("src/Integra/Pages/AppsPage.xaml");
         Assert.Contains("<ToggleSwitch Header=\"Update automatically\" IsOn=\"{x:Bind AutoUpdateOn, Mode=OneWay}\"", details);

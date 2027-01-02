@@ -1,6 +1,6 @@
 # Logos of third-party apps
 
-A `<app id>.png` here (only `vlc.png` today) is shown instead of the neutral icon. Square, at least 96x96.
+A `<app id>.png` here (none today) is shown instead of the neutral icon. Square, at least 96x96.
 
 Only add a logo whose owner's brand rules allow it. See docs/TRADEMARKS.md. A logo you only want on your own PC goes in
 `%LOCALAPPDATA%\Integra\Icons` instead, which takes priority and is never part of the repository.

@@ -51,13 +51,20 @@ public sealed class InstallerService
 
     // ---------- install ----------
 
+    /// <param name="present">The copy on this PC, also when Integra only found it; <paramref name="existing"/> is one Integra installed.</param>
+    /// <param name="mayClose">Whether the app may be asked to close. When it may not and it is running, nothing is changed.</param>
+    /// <exception cref="AppRunningException">The app is running and its files were left alone.</exception>
     public async Task<InstallRecord> InstallAsync(
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing,
-        IProgress<double> download, Action<string> stage, CancellationToken ct, bool silent = false)
+        IProgress<double> download, Action<string> stage, CancellationToken ct, bool silent = false,
+        InstallRecord? present = null, bool mayClose = true)
     {
+        // Just before anything is replaced, whichever way the app is installed. A copy found outside Integra counts too.
+        var guard = () => EnsureClosedAsync(entry, present ?? existing, mayClose, stage, ct);
+
         // A release with an integra-app.json says exactly which file to take and how to check it. Older releases
         // (no such file) are installed the old way, with only GitHub's own checksum to go on.
-        if (release.Provider == "winget") return await InstallWithWingetAsync(entry, release, stage, ct).ConfigureAwait(false);
+        if (release.Provider == "winget") return await InstallWithWingetAsync(entry, release, guard, stage, ct).ConfigureAwait(false);
 
         stage("Reading the release…");
         var manifest = await ReleaseManifest.TryLoadAsync(entry, release, ct).ConfigureAwait(false);
@@ -109,10 +116,10 @@ public sealed class InstallerService
             }
             return ext switch
             {
-                ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, stage, ct).ConfigureAwait(false),
+                ".msix" or ".msixbundle" or ".appx" => await InstallMsixAsync(entry, release, file, fileName, guard, stage, ct).ConfigureAwait(false),
+                ".zip" => await InstallPortableAsync(entry, release, manifest, existing, file, fileName, guard, stage, ct).ConfigureAwait(false),
                 ".exe" when entry.Tool is not null => await InstallToolAsync(entry, release, file, fileName, stage, ct).ConfigureAwait(false),
-                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, setupSigner, manifest, stage, ct).ConfigureAwait(false),
+                _ => await RunSetupAsync(entry, release, existing, file, fileName, ext, silent, setupSigner, manifest, guard, stage, ct).ConfigureAwait(false),
             };
         }
         finally
@@ -142,8 +149,9 @@ public sealed class InstallerService
 
     // ----- winget -----
 
-    private static async Task<InstallRecord> InstallWithWingetAsync(CatalogEntry entry, ReleaseInfo release, Action<string> stage, CancellationToken ct)
+    private static async Task<InstallRecord> InstallWithWingetAsync(CatalogEntry entry, ReleaseInfo release, Func<Task> guard, Action<string> stage, CancellationToken ct)
     {
+        await guard().ConfigureAwait(false);
         stage("Installing with winget…");
         await Winget.InstallOrUpgradeAsync(entry.WingetId, entry.Name, ct).ConfigureAwait(false);
 
@@ -168,14 +176,14 @@ public sealed class InstallerService
     // ----- MSIX -----
 
     private static async Task<InstallRecord> InstallMsixAsync(
-        CatalogEntry entry, ReleaseInfo release, string file, string fileName, Action<string> stage, CancellationToken ct)
+        CatalogEntry entry, ReleaseInfo release, string file, string fileName, Func<Task> guard, Action<string> stage, CancellationToken ct)
     {
         var packageName = ReadPackageIdentityName(file)
             ?? throw new UserFacingException($"{fileName} doesn't look like a valid Windows package.");
 
-        // Don't update underneath a running app.
-        var running = await FindRunningAsync(packageName, ct).ConfigureAwait(false);
-        if (running) throw new UserFacingException($"Close {entry.Name} first, then try again.");
+        // Don't update underneath a running app, nor under a copy of the package Integra has no record of.
+        await guard().ConfigureAwait(false);
+        if (await FindRunningAsync(packageName, ct).ConfigureAwait(false)) throw new AppRunningException(entry.Name, askedToClose: false);
 
         stage("Installing…");
         var result = await PowerShell.RunAsync(
@@ -219,12 +227,12 @@ public sealed class InstallerService
 
     private static async Task<InstallRecord> InstallPortableAsync(
         CatalogEntry entry, ReleaseInfo release, AppManifest? manifest, InstallRecord? existing,
-        string file, string fileName, Action<string> stage, CancellationToken ct)
+        string file, string fileName, Func<Task> guard, Action<string> stage, CancellationToken ct)
     {
         var appsRoot = Path.Combine(AppPaths.Apps, entry.Id);
         var target = Path.Combine(appsRoot, SafeSegment(release.Version));
 
-        await EnsureStoppedAsync(entry, existing, stage, ct).ConfigureAwait(false);
+        await guard().ConfigureAwait(false);
 
         stage("Unpacking…");
         string exe;
@@ -370,16 +378,21 @@ public sealed class InstallerService
     }
 
     /// <summary>
-    /// If the installed copy is running, asks it to close using the stop command its own release described.
-    /// Apps without one (Porta v0.1.0) are never closed for the person: they get the "Close it first" message.
+    /// Returns once nothing of the app runs, so its files can be replaced or removed. A running app is asked to close only
+    /// when it may be; otherwise, and when it stays open, this throws and nothing has been changed. Never force-closes.
     /// </summary>
-    private static async Task EnsureStoppedAsync(CatalogEntry entry, InstallRecord? record, Action<string> stage, CancellationToken ct)
+    internal static async Task EnsureClosedAsync(CatalogEntry entry, InstallRecord? record, bool mayClose, Action<string> stage, CancellationToken ct)
     {
-        if (record?.ExeName is not { Length: > 0 } exeName || !IsProcessRunning(exeName)) return;
-
+        if (!await Task.Run(() => RunningApps.IsRunning(entry, record), ct).ConfigureAwait(false)) return;
+        if (!mayClose)
+        {
+            StartupDiagnostics.Write($"{entry.Name} is running, so its files were left alone.");
+            throw new AppRunningException(entry.Name, askedToClose: false);
+        }
         stage($"Closing {entry.Name}…");
-        if (!await AppStopper.StopAsync(record.Path, record.StopCommand, ct).ConfigureAwait(false))
-            throw new UserFacingException($"{entry.Name} is still running, possibly in the background or the tray with no window. End it in Task Manager (Details tab, {exeName}), then try again.");
+        var closed = await RunningApps.CloseAsync(entry, record, ct).ConfigureAwait(false);
+        StartupDiagnostics.Write(closed ? $"{entry.Name} was running and closed when asked." : $"{entry.Name} was asked to close and is still running, so its files were left alone.");
+        if (!closed) throw new AppRunningException(entry.Name, askedToClose: true);
     }
 
     private static string? FindNamedExe(string folder, string exeName) =>
@@ -448,11 +461,10 @@ public sealed class InstallerService
 
     private static async Task<InstallRecord> RunSetupAsync(
         CatalogEntry entry, ReleaseInfo release, InstallRecord? existing, string file, string fileName, string ext, bool silent,
-        string? signer, AppManifest? manifest, Action<string> stage, CancellationToken ct)
+        string? signer, AppManifest? manifest, Func<Task> guard, Action<string> stage, CancellationToken ct)
     {
-        // A copy Integra unpacked earlier (the app before it had a setup) must be closed before its folder goes.
-        if (existing is { Kind: InstallKind.Portable })
-            await EnsureStoppedAsync(entry, WithCatalogStop(entry, existing), stage, ct).ConfigureAwait(false);
+        // Before the setup starts: some replace files whether the app runs or not, and Capta's force-closes it first.
+        await guard().ConfigureAwait(false);
 
         // The suite's own setups always run quietly: they ask nothing Integra doesn't already know.
         silent = silent || (!entry.IsThirdParty && entry.SilentArgs.Length > 0);
@@ -512,17 +524,6 @@ public sealed class InstallerService
             InstalledAt = DateTimeOffset.UtcNow,
         };
     }
-
-    /// <summary><paramref name="record"/> with the catalog's stop command when it has none of its own.</summary>
-    private static InstallRecord WithCatalogStop(CatalogEntry entry, InstallRecord record) =>
-        record.StopCommand is { Length: > 0 } || entry.StopCommand.Length == 0
-            ? record
-            : new InstallRecord
-            {
-                Id = record.Id, Kind = record.Kind, Version = record.Version, Path = record.Path,
-                ExeName = record.ExeName, StopCommand = entry.StopCommand, AssetName = record.AssetName,
-                SignerThumbprint = record.SignerThumbprint, InstalledAt = record.InstalledAt,
-            };
 
     /// <summary>
     /// Runs the uninstaller a suite app's setup registered (Inno Setup's QuietUninstallString) without windows, and
@@ -652,9 +653,13 @@ public sealed class InstallerService
     {
         InstallKind.Msix => !string.IsNullOrEmpty(record.LaunchTarget),
         InstallKind.Portable => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
-        InstallKind.Installer => !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path),
+        InstallKind.Installer => !string.IsNullOrEmpty(record.Path) && (File.Exists(record.Path) || PackageTarget(record) is not null),
         _ => false,
     };
+
+    /// <summary>Capta's setup installs a Windows app package, whose files can't be started directly: its name to Windows, while its folder is there.</summary>
+    internal static string? PackageTarget(InstallRecord record) =>
+        record is { Kind: InstallKind.Installer, Path: { Length: > 0 } folder } && Directory.Exists(folder) ? PackagedApp.Id(folder) : null;
 
     /// <summary>The Settings address for an app's own page in Default apps. Windows alone may change a default, so Integra only takes the person there.</summary>
     public static string DefaultAppsUri(CatalogEntry entry)
@@ -690,6 +695,9 @@ public sealed class InstallerService
             case InstallKind.Msix when !string.IsNullOrEmpty(record.LaunchTarget):
                 Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{record.LaunchTarget}") { UseShellExecute = true });
                 break;
+            case InstallKind.Installer when PackageTarget(record) is { } target:
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{target}") { UseShellExecute = true });
+                break;
             case InstallKind.Portable or InstallKind.Installer when !string.IsNullOrEmpty(record.Path) && File.Exists(record.Path):
                 Process.Start(new ProcessStartInfo(record.Path, arguments ?? "")
                 {
@@ -724,7 +732,7 @@ public sealed class InstallerService
             if (File.Exists(sibling)) SignatureVerifier.RequireSigner(sibling, target.SignerThumbprint);
         }, ct).ConfigureAwait(false);
 
-        await EnsureStoppedAsync(entry, current, stage, ct).ConfigureAwait(false);
+        await EnsureClosedAsync(entry, current, mayClose: true, stage, ct).ConfigureAwait(false);
         var history = current.History
             .Where(h => !string.IsNullOrWhiteSpace(h.Path) &&
                 !string.Equals(Path.GetFullPath(h.Path), targetExe, StringComparison.OrdinalIgnoreCase))
@@ -759,7 +767,7 @@ public sealed class InstallerService
             return;
         }
 
-        await EnsureStoppedAsync(entry, record, stage, ct).ConfigureAwait(false);
+        await EnsureClosedAsync(entry, record, mayClose: true, stage, ct).ConfigureAwait(false);
 
         switch (record.Kind)
         {
@@ -878,19 +886,7 @@ public sealed class InstallerService
     private static async Task<bool> FindRunningAsync(string packageName, CancellationToken ct)
     {
         var info = (await QueryPackagesAsync(new[] { packageName }, ct).ConfigureAwait(false)).GetValueOrDefault(packageName);
-        return info?.Executable is { Length: > 0 } exe && IsProcessRunning(exe);
-    }
-
-    private static bool IsProcessRunning(string exeFileName)
-    {
-        try
-        {
-            var name = Path.GetFileNameWithoutExtension(exeFileName);
-            var procs = Process.GetProcessesByName(name);
-            foreach (var p in procs) p.Dispose();
-            return procs.Length > 0;
-        }
-        catch { return false; }
+        return info?.Executable is { Length: > 0 } exe && AppStopper.IsRunning(exe);
     }
 
     // ---------- helpers ----------

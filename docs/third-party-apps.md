@@ -47,7 +47,7 @@ and the SHA-256 published beside it. The file may be served from a mirror, so In
 checksum is present and matches. The first request must go to a VideoLAN host; mirrors are reached only by redirect.
 VLC is installed with its own setup program (Windows asks for permission), so Integra can't update it silently.
 
-## Private repositories
+## GitHub access
 
 Suite apps whose GitHub repository is private can be installed and updated once an access token
 is saved in Settings. Use a fine-grained token limited to the repositories you need with Contents: Read-only.

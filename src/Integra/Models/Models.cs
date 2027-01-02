@@ -176,7 +176,10 @@ public sealed class InstallRecord
     /// <summary>Tool apps: the switches that undo the patch.</summary>
     public string? UninstallArgs { get; set; }
     public string? SignerThumbprint { get; set; }
+    /// <summary>This version's date: every update sets it again.</summary>
     public DateTimeOffset InstalledAt { get; set; }
+    /// <summary>The first install, kept through updates since 0.6.0; null when it isn't known (AppFacts).</summary>
+    public DateTimeOffset? FirstInstalledAt { get; set; }
     /// <summary>Previously installed, locally retained portable versions that passed signature verification.</summary>
     public List<InstallHistoryEntry> History { get; set; } = new();
 
@@ -234,10 +237,15 @@ public enum CheckState { Unchecked, Ok, NoRelease, Failed }
 
 public enum ThemeChoice { System, Light, Dark }
 
+public enum AccentChoice { Integra, Windows }
+
 public sealed class AppSettings
 {
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
+    /// <summary>The color of the main buttons, switches, links and the selected app (AccentPalette).</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public AccentChoice AccentColor { get; set; } = AccentChoice.Integra;
     /// <summary>Install newer app releases by itself (apps that are running are skipped until closed).</summary>
     public bool AutoUpdate { get; set; } = true;
     /// <summary>Set once the on-by-default change has been applied to a settings file saved before it existed.</summary>

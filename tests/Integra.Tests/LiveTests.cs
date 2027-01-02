@@ -126,7 +126,7 @@ public class LiveTests : IsolatedInstallTest
         // Update to the real v0.2.0 while v0.1.0 runs: refused, and nothing is closed or changed.
         var v020 = await RealReleaseAsync("v0.2.0");
         var ex = await Assert.ThrowsAsync<UserFacingException>(() => InstallAsync(v020, old));
-        Assert.Equal("Close Porta first, then try again.", ex.Message);
+        Assert.StartsWith("Porta is still open.", ex.Message);
         Assert.True(PortaRunning());
         Assert.True(File.Exists(old.Path));
         Assert.False(Directory.Exists(Path.Combine(AppPaths.Apps, "porta", "0.2.0")));

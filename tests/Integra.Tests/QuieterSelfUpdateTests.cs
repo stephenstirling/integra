@@ -89,7 +89,7 @@ public class QuieterSelfUpdateTests
     public void Update_pressed_by_you_installs_straight_away()
     {
         var window = RepoFile("src/Integra/MainWindow.xaml.cs");
-        Assert.Contains("App.Suite.InstallSelf = () => ApplySelfUpdateAsync(automatic: false);", window);
+        Assert.Contains("return ApplySelfUpdateAsync(automatic: false);", window);
         // The chosen install doesn't go through the waiting rules (TryAutoApplyAsync), only the busy check.
         var install = window[window.IndexOf("private async Task ApplySelfUpdateAsync(bool automatic)", StringComparison.Ordinal)..];
         install = install[..install.IndexOf("\n    }\n", StringComparison.Ordinal)];

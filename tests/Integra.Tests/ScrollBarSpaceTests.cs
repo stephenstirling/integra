@@ -65,7 +65,7 @@ public class ScrollBarSpaceTests
     [Fact]
     public void Settings_and_app_details_fill_the_window_keep_their_column_and_take_the_wheel_over_empty_space()
     {
-        Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\" Background=\"Transparent\">\n        <StackPanel Spacing=\"22\" Padding=\"32,24,32,32\" MaxWidth=\"640\" HorizontalAlignment=\"Left\">",
+        Assert.Contains("<ColumnDefinition Width=\"*\" MaxWidth=\"764\" /></Grid.ColumnDefinitions>\n            <StackPanel x:Name=\"SectionStack\" Spacing=\"22\" Padding=\"24,6,20,28\">",
             RepoFile("src/Integra/Pages/SettingsPage.xaml"));
         Assert.Contains("<ScrollViewer VerticalScrollBarVisibility=\"Auto\" Background=\"Transparent\">\n                <StackPanel Spacing=\"0\" Padding=\"36,32,36,28\" MaxWidth=\"900\"",
             RepoFile("src/Integra/Pages/AppsPage.xaml"));

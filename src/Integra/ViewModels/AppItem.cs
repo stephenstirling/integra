@@ -5,7 +5,6 @@ using Integra.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.UI;
 
 namespace Integra.ViewModels;
@@ -23,22 +22,17 @@ public sealed class AppItem : INotifyPropertyChanged
     private bool _isSelected;
 
     // Semi-transparent tints read well on both the light and dark theme.
-    private static readonly SolidColorBrush Gray = new(Color.FromArgb(0x40, 0x80, 0x80, 0x80));
-    private static readonly SolidColorBrush Green = new(Color.FromArgb(0x40, 0x2E, 0xA0, 0x43));
-    private static readonly SolidColorBrush Amber = new(Color.FromArgb(0x55, 0xF5, 0xA6, 0x23));
-    private static readonly SolidColorBrush Blue = new(Color.FromArgb(0x40, 0x00, 0x78, 0xD4));
-    private static readonly SolidColorBrush Red = new(Color.FromArgb(0x50, 0xE8, 0x11, 0x23));
-    private static readonly SolidColorBrush SelectedRow = new(Color.FromArgb(0x24, 0x80, 0x80, 0x80));
+    private static readonly Color GrayTint = Color.FromArgb(0x40, 0x80, 0x80, 0x80), GreenTint = Color.FromArgb(0x40, 0x2E, 0xA0, 0x43),
+        AmberTint = Color.FromArgb(0x55, 0xF5, 0xA6, 0x23), RedTint = Color.FromArgb(0x50, 0xE8, 0x11, 0x23), SelectedTint = Color.FromArgb(0x24, 0x80, 0x80, 0x80);
+    private static readonly SolidColorBrush Gray = new(GrayTint), Green = new(GreenTint), Amber = new(AmberTint), Red = new(RedTint), SelectedRow = new(SelectedTint);
     private static readonly SolidColorBrush UnselectedRow = new(Colors.Transparent);
 
     public AppItem(CatalogEntry entry)
     {
         Entry = entry;
-        var logo = IconFinder.Find(entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
-        BitmapImage? At(int size) => (logo is not null ? SharpIcon.FromFile(logo, size) : null) ?? SharpIcon.FromFile(AppPaths.ResolveAsset(entry.Icon), size);
-        Icon = At(DetailIconSize);
-        ListIcon = At(ListIconSize);
-        UpdateIcon = At(UpdateIconSize);
+        _neutral = AppPicture.FromFile(AppPaths.ResolveAsset(entry.Icon));
+        Picture = _neutral;
+        _ = ShowThirdPartyPictureAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -47,12 +41,10 @@ public sealed class AppItem : INotifyPropertyChanged
     public string Id => Entry.Id;
     public string Name => Entry.Name;
     public string Description => Entry.Description;
-    public BitmapImage? Icon { get; private set; }
-    public BitmapImage? ListIcon { get; private set; }
-    public BitmapImage? UpdateIcon { get; private set; }
+    private readonly AppPicture _neutral;
+    /// <summary>The app's picture; each page draws it at its own size (AppIcon).</summary>
+    public AppPicture Picture { get; private set; }
 
-    /// <summary>The sizes the pages draw the icons at.</summary>
-    private const int DetailIconSize = 84, ListIconSize = 38, UpdateIconSize = 40;
     public string ProjectLinkText => Entry.IsVideoLan || Entry.IsWingetOnly || Entry.IsWebOnly ? "Website" : "View on GitHub";
     public Uri RepoUri => new(Entry.RepoUrl);
 
@@ -65,7 +57,7 @@ public sealed class AppItem : INotifyPropertyChanged
     public string ThirdPartyNotice =>
         $"{Name} is made by {PublisherText}, not by Stephen Stirling. " + HowItIsInstalled +
         " Integra doesn't review, support or vouch for the app." +
-        (Entry.License.Length > 0 ? $" Licence: {Entry.License}." : "") +
+        (Entry.License.Length > 0 ? $" License: {Entry.License}." : "") +
         (Entry.Warning.Length > 0 ? " " + Entry.Warning : "");
 
     private string HowItIsInstalled
@@ -142,6 +134,13 @@ public sealed class AppItem : INotifyPropertyChanged
     /// <summary>The button beside a row in the Updates page's set-aside list.</summary>
     public string RestoreText => _isKept ? "Allow updates" : "Restore";
 
+    /// <summary>In high contrast nothing is tinted: text stands on Windows' own colors, and the words say the status.</summary>
+    public static void UseTints(bool on)
+    {
+        foreach (var (brush, tint) in new[] { (Gray, GrayTint), (Green, GreenTint), (Amber, AmberTint), (Red, RedTint), (SelectedRow, SelectedTint) })
+            brush.Color = on ? tint : Colors.Transparent;
+    }
+
     /// <summary>Tracks the active list selection so the row can use a subtle highlight and accent bar.</summary>
     public bool IsSelected => _isSelected;
     public Brush RowBackground => _isSelected ? SelectedRow : UnselectedRow;
@@ -155,7 +154,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     // ----- state set by SuiteManager -----
 
-    public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowInstalledAppIconAsync(); } }
+    public InstallRecord? Record { get => _record; set { _record = value; Changed(); _ = ShowThirdPartyPictureAsync(); } }
 
     private bool _needsRepair;
     /// <summary>A tool's change was undone by the program it modifies (Discord updated and dropped Vencord). Set by the suite manager.</summary>
@@ -165,33 +164,26 @@ public sealed class AppItem : INotifyPropertyChanged
         set { if (_needsRepair == value) return; _needsRepair = value; Changed(); }
     }
 
+    private (string? Logo, string? Exe, DateTime Changed)? _pictureFrom;
+
     /// <summary>
-    /// Fallback for a third-party app with no logo file: shows the icon of its own program file, read from the installed copy.
+    /// A third-party app's own logo: a logo file (the person's own, or a bundled one), or the icon inside its installed
+    /// program. Until one is found, and again once the app is uninstalled, the neutral icon shows.
     /// </summary>
-    private async Task ShowInstalledAppIconAsync()
+    private async Task ShowThirdPartyPictureAsync()
     {
-        if (!Entry.IsThirdParty || _record?.Path is not { Length: > 0 } path || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return;
-        // A shipped logo is the real brand artwork; the program file's icon is only the fallback (it can be a generic window).
-        if (IconFinder.Find(Entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand")) is not null) return;
-        try
-        {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            using var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 256, Windows.Storage.FileProperties.ThumbnailOptions.UseCurrentScale);
-            if (thumb is null || thumb.Size == 0) return;
-            async Task<BitmapImage> AtAsync(int size)
-            {
-                var bitmap = SharpIcon.At(size);
-                thumb.Seek(0);
-                await bitmap.SetSourceAsync(thumb);
-                return bitmap;
-            }
-            Icon = await AtAsync(DetailIconSize);
-            ListIcon = await AtAsync(ListIconSize);
-            UpdateIcon = await AtAsync(UpdateIconSize);
-            Changed();
-        }
-        catch { /* keep the bundled tile or the neutral icon */ }
+        if (!Entry.IsThirdParty) return;
+        var logo = IconFinder.Find(Entry, AppPaths.Icons, AppPaths.ResolveAsset("Assets/Apps/brand"));
+        var exe = _record?.Path is { Length: > 0 } path && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? path : null;
+        var from = (logo, exe, exe is null ? default : File.GetLastWriteTimeUtc(exe));
+        if (_pictureFrom == from) return; // the same files as last time
+        _pictureFrom = from;
+        var picture = logo is null && exe is null ? null : await Task.Run(() => AppPicture.ThirdPartyAsync(logo, exe));
+        if (_pictureFrom != from) return; // a newer look has started
+        Picture = picture ?? _neutral;
+        Changed();
     }
+
     public ReleaseInfo? Latest { get => _latest; set { _latest = value; Changed(); } }
 
     private int? _unreleased;
@@ -234,6 +226,20 @@ public sealed class AppItem : INotifyPropertyChanged
     public void SetProgress(double fraction) { _progress = fraction; Changed(); }
 
     public void EndWork() { _busy = false; _busyText = ""; _progress = -1; Changed(); }
+
+    // ----- a running app is never updated underneath itself (RunningApps) -----
+
+    public const string CloseAndUpdate = "Close it and update";
+    /// <summary>The last install or update left the app alone because it was running.</summary>
+    public bool BlockedByRunning { get; set; }
+    /// <summary>It was running and stayed open after Integra asked it to close.</summary>
+    public bool StayedOpen { get; set; }
+
+    private bool _runningNow;
+    /// <summary>Open now, so updating means closing it first. Never set for a background app, which closes and returns by itself.</summary>
+    public bool RunningNow { get => _runningNow; set { if (_runningNow == value) return; _runningNow = value; Changed(); } }
+    public bool MustCloseFirst => _runningNow && !_busy && UpdateAvailable;
+    public string RunningNote => MustCloseFirst ? $"{Name} is running. Integra can ask it to close, then update it." : "";
 
     // ----- derived values the XAML binds to -----
 
@@ -348,7 +354,7 @@ public sealed class AppItem : INotifyPropertyChanged
 
     public bool IsDetected => _record?.IsDetected == true;
     public string DetectedNote => IsDetected
-        ? "Found on this PC, installed outside Integra. Integra can check for newer versions and update it; it only changes this copy when you click Update."
+        ? "Installed outside Integra, so its dates aren't known. Integra only changes this copy when you click Update."
         : "";
 
     public AppStatus Status =>
@@ -372,7 +378,6 @@ public sealed class AppItem : INotifyPropertyChanged
     {
         AppStatus.Installed => Green,
         AppStatus.UpdateAvailable or AppStatus.NeedsRepair => Amber,
-        AppStatus.Working => Blue,
         AppStatus.Error => Red,
         _ => Gray,
     };
@@ -391,22 +396,81 @@ public sealed class AppItem : INotifyPropertyChanged
         _check switch
         {
             // GitHub answers a private repository the same way as one with no releases, so without a token say both.
-            CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > Private repositories",
+            CheckState.NoRelease when !IsThirdParty && !GitHubAccess.HasToken => "No release found. If the repository is private, save a GitHub token in Settings > GitHub access",
             CheckState.NoRelease => "No release published yet",
-            CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > Private repositories",
+            CheckState.Failed when !IsThirdParty && !GitHubAccess.HasToken => "Couldn't check. If the repository is private, save a GitHub token in Settings > GitHub access",
             CheckState.Failed => _checkError is { Length: > 0 } why ? "Couldn't check: " + why : "Couldn't check",
             _ => "Not checked yet",
         };
 
     public string PathText => _record switch
     {
-        null => "—",
-        { Kind: InstallKind.Installer, Path: { Length: > 0 } p } r when r.IsDetected => p,
-        { Kind: InstallKind.Installer } => "Installed by its own setup (see Windows Settings > Apps)",
-        { Kind: InstallKind.Msix } r => (r.Path is { Length: > 0 } p ? p : "Windows app package"),
-        var r => r.Path ?? "—",
+        null => "",
+        var r => r.Path ?? "",
     };
-    public bool CanCopyPath => _record is not null && PathText != "—";
+    public bool HasPath => PathText.Length > 0;
+
+    // ----- the details panel -----
+
+    public bool IsInstalled => _record is not null;
+
+    private DateTimeOffset? _firstInstalled;
+    private bool _automaticUpdates;
+    private string _recentActivity = "";
+
+    /// <summary>What the panel needs from the activity list and the settings; set by SuiteManager.</summary>
+    public void SetDetails(DateTimeOffset? firstInstalled, bool automaticUpdates, string recentActivity)
+    {
+        if (_firstInstalled == firstInstalled && _automaticUpdates == automaticUpdates && _recentActivity == recentActivity) return;
+        (_firstInstalled, _automaticUpdates, _recentActivity) = (firstInstalled, automaticUpdates, recentActivity);
+        Changed();
+    }
+
+    public string RecentActivity => _recentActivity;
+    public bool HasRecentActivity => _recentActivity.Length > 0;
+
+    private IReadOnlyList<Fact> _facts = Array.Empty<Fact>();
+
+    /// <summary>Only what Integra knows. The same list as before while nothing in it changed, so the panel isn't rebuilt.</summary>
+    public IReadOnlyList<Fact> Facts
+    {
+        get
+        {
+            var facts = new List<Fact>();
+            if (_record is not null && ShownVersion.Length > 0) facts.Add(new("Installed version", ShownVersion.TrimStart('v', 'V')));
+            facts.Add(new("Latest version", _latest is null ? LatestVersionText : _latest.Version.TrimStart('v', 'V')));
+            if (PublisherText.Length > 0) facts.Add(new("Publisher", IsThirdParty ? PublisherText + " · third party" : PublisherName));
+            if (_record is not null && _record.Kind != InstallKind.Tool)
+                facts.Add(new("Updates handled by", AppFacts.UpdatesHandledBy(_isKept, Entry.SelfUpdates, IsThirdParty ? _autoUpdateOn : _automaticUpdates && !IsDetected)));
+            if (_firstInstalled is { } first) facts.Add(new("Installed on", AppFacts.Day(first)));
+            if (AppFacts.LastUpdated(_record, _firstInstalled) is { } last) facts.Add(new("Last updated", AppFacts.Day(last)));
+            if (!facts.SequenceEqual(_facts)) _facts = facts;
+            return _facts;
+        }
+    }
+
+    /// <summary>Stephen Stirling's apps name the GitHub account as their owner; the panel shows the person.</summary>
+    private string PublisherName => Entry.Publisher.Length > 0 ? Entry.Publisher
+        : Entry.Owner.Equals("stephenstirling", StringComparison.OrdinalIgnoreCase) ? "Stephen Stirling" : Entry.Owner;
+
+    public bool HasNews => _latest is not null && (HasReleaseNotes || HasReleaseLink);
+    public string NewsTitle => _latest is null ? "" : $"New in {_latest.Version.TrimStart('v', 'V')}";
+
+    /// <summary>Open is the main button of an installed app with nothing waiting; otherwise the install or update is.</summary>
+    public bool OpenIsMain => _record is not null && _record.Kind != InstallKind.Tool && !HasWaitingUpdate;
+    public bool OpenIsSecond => _record is not null && _record.Kind != InstallKind.Tool && HasWaitingUpdate;
+    public Style PrimaryStyle => (Style)Application.Current.Resources[OpenIsMain ? "DefaultButtonStyle" : "AccentButtonStyle"];
+    public string DetailPrimaryText => UpdateAvailable && !MustCloseFirst && !CanRestartToFinish ? $"Update to {_latest!.Version.TrimStart('v', 'V')}" : PrimaryText;
+
+    // ----- why a button can't be used (ButtonReasons) -----
+
+    public string PrimaryReason => ButtonReasons.Primary(CanPrimary, _busy, _record is not null, CantCompareVersions, Entry.SelfUpdates, SelfState == SelfUpdateState.Unknown);
+    public string OpenReason => ButtonReasons.Open(CanOpen, _busy, _record is not null);
+    public string UninstallReason => ButtonReasons.Remove(CanUninstall, _busy);
+    public string RemoveReason => ButtonReasons.Remove(CanRemoveFromList, _busy);
+    public string KeepReason => ButtonReasons.Keep(CanKeepFromUpdates, _busy);
+    public string ListActionReason => ListActionEnabled ? "" : _record is null ? PrimaryReason : OpenReason;
+    public string ReleaseReason => _releasing ? "The release is being started." : "";
 
     public string BusyLabel => !_busy ? "" : _progress >= 0 ? $"{_busyText.TrimEnd('…', '.', ' ')}… {Math.Round(_progress * 100)}%" : _busyText;
     public bool ProgressVisible => _busy;
@@ -426,13 +490,13 @@ public sealed class AppItem : INotifyPropertyChanged
 
     /// <summary>Install, Update or (for a tool) Repair button in the detail panel.</summary>
     public string PrimaryText => CanRestartToFinish ? $"Restart {Name}" : UpdateReady || UpdatesItselfSoon ? $"Open {Name}"
-        : UpdateAvailable ? "Update" : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
+        : UpdateAvailable ? (MustCloseFirst ? CloseAndUpdate : "Update") : _record is null ? (Entry.IsWebOnly ? "Get from website" : "Install")
         : _record.Kind == InstallKind.Tool ? "Repair" : CantCompareVersions && !Entry.SelfUpdates ? "Can't compare versions"
         : SelfState == SelfUpdateState.Unknown ? "Updates itself" : "Up to date";
     public bool CanPrimary => !_busy && (UpdateAvailable || CanRestartToFinish || (UpdateReady || UpdatesItselfSoon) && CanOpen ||
         _record is { Kind: InstallKind.Tool } || (_record is null && (Entry.IsWebOnly || _check != CheckState.NoRelease)));
     /// <summary>The first button on an Updates page row.</summary>
-    public string UpdateButtonText => CanRestartToFinish ? "Restart" : UpdateReady || UpdatesItselfSoon ? "Open" : "Update";
+    public string UpdateButtonText => CanRestartToFinish ? "Restart" : UpdateReady || UpdatesItselfSoon ? "Open" : MustCloseFirst ? CloseAndUpdate : "Update";
     public bool CanKeepFromUpdates => CanPrimary && CanKeep;
 
     public string RepairNote => $"{Entry.Tool?.RequiresProgram} updated itself and removed {Name}. Repair puts it back; " +

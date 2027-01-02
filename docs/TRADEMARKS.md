@@ -13,15 +13,14 @@ unchanged, and never to suggest approval. Third-party apps are always labelled "
 
 ## Logos in this repository
 
-`src/Integra/Assets/Apps/brand/` holds one logo: VLC's cone (`vlc.png`). VideoLAN's logo page lets anyone use the cone
-to refer to VLC, as long as it doesn't suggest VideoLAN endorses the use. The other third-party apps show Integra's
-neutral icon until they are installed, then their own icon (below). A test (BrandLogoTests) keeps any other logo out.
+None. Third-party apps show Integra's neutral icon until they are installed, then their own icon (below). A test
+(BrandLogoTests) keeps logos out of `src/Integra/Assets/Apps/brand/`.
 
 ## Brand rules checked so far
 
 | App | What the owner's published rules say | Logo bundled |
 |---|---|---|
-| VLC | VideoLAN: the cone may be used to refer to VLC, without suggesting endorsement | Yes |
+| VLC | VideoLAN: the cone may be used to refer to VLC, without suggesting endorsement | No |
 | Chrome | Google: brand features need Google's permission first | No |
 | NVIDIA app | NVIDIA: no use that NVIDIA hasn't authorised in writing | No |
 | Discord | Discord: its logos need Discord's permission, except where its brand page allows | No |
@@ -31,7 +30,7 @@ neutral icon until they are installed, then their own icon (below). A test (Bran
 | ArtCraft | Dual MIT/Apache-2.0 for code; no brand policy found | No |
 | Vencord | GPL-3.0 for code; no brand policy found | No |
 
-Releases up to 0.5.6 bundled all nine logos; from 0.5.7 only VLC's is included.
+Releases up to 0.5.6 bundled all nine logos; 0.5.7 to 0.5.18 only VLC's. From 0.6.0 there are none.
 
 Nothing here is legal advice.
 
@@ -39,5 +38,9 @@ Nothing here is legal advice.
 
 Once a third-party app is installed or found on the PC, Integra shows the icon of its own program file (read from the
 installed copy through Windows) in place of the neutral tile. Order of preference: a file in
-`%LOCALAPPDATA%\Integra\Icons`, a bundled logo (VLC only), the installed app's own icon, the neutral icon. Apps whose
-registration doesn't point at an `.exe` (Discord's points at an icon file) keep the neutral icon.
+`%LOCALAPPDATA%\Integra\Icons`, a bundled logo (none today), the installed app's own icon, the neutral icon. A logo file
+under 256 pixels gives way to the installed app's own icon when that one is larger. The icon is read again each time Integra
+starts and is never saved or sent anywhere.
+
+Logos keep their own shapes and colours. A square picture's corners are rounded where it is drawn, and white corners left
+around a logo are cleared. A logo that would disappear into the row gets a plain grey tile behind it.

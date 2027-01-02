@@ -18,6 +18,7 @@ public sealed partial class AppsPage : Page
     private readonly HashSet<AppItem> _observedItems = new();
     private bool _observingApps;
     private bool _refreshing;
+    private RunningWatch? _running;
 
     public AppsPage()
     {
@@ -28,7 +29,7 @@ public sealed partial class AppsPage : Page
     {
         // Keep the catalog usable without letting it consume the detail panel on compact windows.
         var width = e.NewSize.Width;
-        AppListColumn.Width = new GridLength(width < 900 ? 300 : width < 1180 ? 360 : 400);
+        AppListColumn.Width = new GridLength(width < 900 ? 310 : width < 1180 ? 370 : 410);
     }
 
     private void FocusSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -41,8 +42,15 @@ public sealed partial class AppsPage : Page
     {
         if (string.IsNullOrEmpty(SearchBox.Text)) return;
         SearchBox.Text = "";
+        RefreshVisibleApps(); // TextChanged only refreshes for typed text
         args.Handled = true;
     }
+
+    private void SearchBox_SizeChanged(object sender, SizeChangedEventArgs e) => ShowSearchKeys();
+
+    /// <summary>"Ctrl+F" shows faintly in the empty box, when there is room beside "Search apps…".</summary>
+    private void ShowSearchKeys() =>
+        SearchKeys.Visibility = string.IsNullOrEmpty(SearchBox.Text) && SearchBox.ActualWidth >= 180 ? Visibility.Visible : Visibility.Collapsed;
 
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
@@ -53,6 +61,7 @@ public sealed partial class AppsPage : Page
         }
         SyncItemSubscriptions();
         RefreshVisibleApps();
+        _running ??= new RunningWatch(this, Suite);
     }
 
     private void Page_Unloaded(object sender, RoutedEventArgs e)
@@ -95,6 +104,7 @@ public sealed partial class AppsPage : Page
 
     private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
+        ShowSearchKeys();
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
             RefreshVisibleApps();
     }
@@ -140,10 +150,13 @@ public sealed partial class AppsPage : Page
 
     private void AppList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        foreach (var oldItem in e.RemovedItems.OfType<AppItem>())
-            oldItem.SetSelected(false);
-        foreach (var newItem in e.AddedItems.OfType<AppItem>())
-            newItem.SetSelected(true);
+        // Every app, not only the one just left: a choice made before the page was last closed would stay marked too.
+        foreach (var item in Suite.Apps) item.SetSelected(item == AppList.SelectedItem);
+    }
+
+    private void MoreActions_Opening(object sender, object e)
+    {
+        if (sender is MenuFlyout { Target: { } more } menu && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(more) is Integra.Shell.ButtonRow row) row.FillMenu(menu);
     }
 
     private static AppItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as AppItem;
@@ -159,13 +172,14 @@ public sealed partial class AppsPage : Page
         {
             AppList.SelectedItem = item;
             if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
+            else if (item.UpdateAvailable) await ClosePrompt.UpdateAsync(XamlRoot, Suite, item);
             else await Suite.PerformListActionAsync(item);
         }
     }
 
     private void CopyPath_Click(object sender, RoutedEventArgs e)
     {
-        if (ItemOf(sender) is not { CanCopyPath: true } item) return;
+        if (ItemOf(sender) is not { HasPath: true } item) return;
 
         var package = new DataPackage();
         package.SetText(item.PathText);
@@ -258,7 +272,7 @@ public sealed partial class AppsPage : Page
         if (item.CanRestartToFinish) await RestartPrompt.RestartIfConfirmedAsync(XamlRoot, Suite, item);
         else if (item.UpdateReady || item.UpdatesItselfSoon) Suite.Open(item);
         else if (item.Record is { Kind: InstallKind.Tool } && !item.UpdateAvailable) await Suite.RepairAsync(item);
-        else await Suite.InstallOrUpdateAsync(item);
+        else await ClosePrompt.UpdateAsync(XamlRoot, Suite, item);
     }
 
     private void Keep_Click(object sender, RoutedEventArgs e)

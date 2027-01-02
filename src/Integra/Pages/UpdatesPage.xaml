@@ -4,9 +4,21 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Integra.ViewModels"
+    xmlns:shell="using:Integra.Shell"
     xmlns:pages="using:Integra.Pages">
 
     <Page.Resources>
+        <!-- These rows can't be selected, so high contrast doesn't fill the one under the mouse: its links would be lost in it. -->
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundPointerOver" Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundPressed" Color="{ThemeResource SystemColorButtonTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
         <!-- Rows fill the list's width, so long text wraps instead of running under the buttons. -->
         <Style x:Key="UpdatesListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -14,12 +26,13 @@
 
         <DataTemplate x:Key="UpdateRowTemplate" x:DataType="vm:AppItem">
             <Grid ColumnSpacing="14" Padding="4,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Image Source="{x:Bind UpdateIcon}" Width="40" Height="40" VerticalAlignment="Center" />
+                <shell:AppIcon Picture="{x:Bind Picture, Mode=OneWay}" Size="48" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                               Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                    <TextBlock Text="{x:Bind ThirdPartyLine}" Visibility="{x:Bind IsThirdParty}" Style="{StaticResource IntegraQuietCaption}" />
                     <TextBlock Text="{x:Bind UpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind RunningNote, Mode=OneWay}" Visibility="{x:Bind MustCloseFirst, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind SelfUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasSelfUpdateNote, Mode=OneWay}"
                                Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind AutoUpdateNote, Mode=OneWay}" Visibility="{x:Bind HasAutoUpdateNote, Mode=OneWay}"
@@ -38,18 +51,27 @@
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind HasError, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
-                    <Button Content="{x:Bind UpdateButtonText, Mode=OneWay}" MinWidth="84"
-                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
-                    <Button Content="Later (7 days)" MinWidth="84"
-                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
-                    <Button Content="Skip version" MinWidth="84"
-                            IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
-                    <Button Content="Keep this version" MinWidth="84"
-                            IsEnabled="{x:Bind CanKeepFromUpdates, Mode=OneWay}" Click="Keep_Click"
-                            ToolTipService.ToolTip="{x:Bind KeepTip, Mode=OneWay}" />
+                    <shell:Why Reason="{x:Bind PrimaryReason, Mode=OneWay}">
+                        <Button Content="{x:Bind UpdateButtonText, Mode=OneWay}" MinWidth="84" HorizontalAlignment="Stretch"
+                                IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Update_Click" />
+                    </shell:Why>
+                    <shell:Why Reason="{x:Bind PrimaryReason, Mode=OneWay}">
+                        <Button Content="Later (7 days)" MinWidth="84" HorizontalAlignment="Stretch"
+                                IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Defer_Click" />
+                    </shell:Why>
+                    <shell:Why Reason="{x:Bind PrimaryReason, Mode=OneWay}">
+                        <Button Content="Skip version" MinWidth="84" HorizontalAlignment="Stretch"
+                                IsEnabled="{x:Bind CanPrimary, Mode=OneWay}" Click="Skip_Click" />
+                    </shell:Why>
+                    <shell:Why Reason="{x:Bind KeepReason, Mode=OneWay}">
+                        <Button Content="Keep this version" MinWidth="84" HorizontalAlignment="Stretch"
+                                IsEnabled="{x:Bind CanKeepFromUpdates, Mode=OneWay}" Click="Keep_Click"
+                                ToolTipService.ToolTip="{x:Bind KeepTip, Mode=OneWay}" />
+                    </shell:Why>
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        </ResourceDictionary>
     </Page.Resources>
 
     <!-- The page spans the whole window, like Windows Settings: the scroll area reaches the window's right edge, so its scroll
@@ -63,9 +85,13 @@
                 <TextBlock Text="{x:Bind Suite.LastCheckedText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <Button Grid.Column="1" Content="Copy diagnostics" Click="CopyDiagnostics_Click" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Content="Check now" IsEnabled="{x:Bind Suite.CanCheck, Mode=OneWay}" Click="CheckNow_Click" VerticalAlignment="Center" />
-            <Button Grid.Column="3" Content="{x:Bind Suite.UpdateAllText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAll, Mode=OneWay}"
-                    Style="{StaticResource AccentButtonStyle}" Click="UpdateAll_Click" VerticalAlignment="Center" />
+            <shell:Why Grid.Column="2" VerticalAlignment="Center" Reason="{x:Bind Suite.CheckReason, Mode=OneWay}">
+                <Button Content="Check now" IsEnabled="{x:Bind Suite.CanCheck, Mode=OneWay}" Click="CheckNow_Click" />
+            </shell:Why>
+            <shell:Why Grid.Column="3" VerticalAlignment="Center" Reason="{x:Bind Suite.UpdateAllReason, Mode=OneWay}">
+                <Button Content="{x:Bind Suite.UpdateAllText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAll, Mode=OneWay}"
+                        Style="{StaticResource AccentButtonStyle}" Click="UpdateAll_Click" />
+            </shell:Why>
         </Grid>
         </Grid>
 
@@ -84,8 +110,10 @@
                     <TextBlock Text="{x:Bind Suite.AllUsersMessage, Mode=OneWay}" Visibility="{x:Bind Suite.HasAllUsersMessage, Mode=OneWay}"
                                Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                 </StackPanel>
-                <Button Grid.Column="1" Content="{x:Bind Suite.AllUsersButtonText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAllUsers, Mode=OneWay}"
-                        Click="UpdateAllUsers_Click" VerticalAlignment="Center" />
+                <shell:Why Grid.Column="1" VerticalAlignment="Center" Reason="{x:Bind Suite.AllUsersReason, Mode=OneWay}">
+                    <Button Content="{x:Bind Suite.AllUsersButtonText, Mode=OneWay}" IsEnabled="{x:Bind Suite.CanUpdateAllUsers, Mode=OneWay}"
+                            Click="UpdateAllUsers_Click" />
+                </shell:Why>
             </Grid>
         </StackPanel>
         </Grid>
@@ -98,7 +126,7 @@
                 <!-- Integra's own update, found by its self-update check (at start, once a day, and on Check now). -->
                 <Grid ColumnSpacing="14" Padding="16,10,12,10" Visibility="{x:Bind Suite.HasSelfUpdate, Mode=OneWay}"
                       AutomationProperties.Name="Integra update"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <Image Source="{x:Bind IntegraIcon}" Width="40" Height="40" VerticalAlignment="Center" />
+                    <Image Source="{x:Bind IntegraIcon}" Width="48" Height="48" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                         <TextBlock Text="{x:Bind Suite.SelfUpdateTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock Text="{x:Bind Suite.SelfUpdateSummary, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
@@ -107,8 +135,10 @@
                         <RichTextBlock pages:ReleaseNotesView.Markdown="{x:Bind Suite.SelfReleaseNotes, Mode=OneWay}" TextWrapping="Wrap"
                                        MaxHeight="120" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button Grid.Column="2" Content="{x:Bind Suite.SelfUpdateButtonText, Mode=OneWay}" MinWidth="84" VerticalAlignment="Center"
-                            IsEnabled="{x:Bind Suite.CanInstallSelfUpdate, Mode=OneWay}" Click="UpdateIntegra_Click" />
+                    <shell:Why Grid.Column="2" VerticalAlignment="Center" Reason="{x:Bind Suite.SelfUpdateReason, Mode=OneWay}">
+                        <Button Content="{x:Bind Suite.SelfUpdateButtonText, Mode=OneWay}" MinWidth="84" HorizontalAlignment="Stretch"
+                                IsEnabled="{x:Bind Suite.CanInstallSelfUpdate, Mode=OneWay}" Click="UpdateIntegra_Click" />
+                    </shell:Why>
                 </Grid>
                 <ListView ItemsSource="{x:Bind Suite.Updatable}" ItemTemplate="{StaticResource UpdateRowTemplate}"
                           ItemContainerStyle="{StaticResource UpdatesListItemStyle}" ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -117,7 +147,7 @@
                            Visibility="{x:Bind Suite.NoUpdates, Mode=OneWay}" Margin="4,8,0,0" />
                 <StackPanel Spacing="6" Visibility="{x:Bind Suite.HasUnreleased, Mode=OneWay}">
                     <TextBlock Text="Merged, not released yet" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="Your apps' newest merged changes. Nothing is released on its own: choose Release now, or start a release on GitHub. Integra offers the update once it's built."
+                    <TextBlock Text="Only you see this, because your GitHub token can release these apps. Nothing is released on its own: choose Release now, or start a release on GitHub. Integra offers the update once it's built."
                                TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ListView ItemsSource="{x:Bind Suite.UnreleasedApps}" SelectionMode="None"
@@ -137,8 +167,9 @@
                                         <TextBlock Text="{x:Bind ReleaseNote, Mode=OneWay}" Visibility="{x:Bind HasReleaseNote, Mode=OneWay}"
                                                    Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="Release now" Click="ReleaseNow_Click"
-                                            IsEnabled="{x:Bind CanReleaseNow, Mode=OneWay}" VerticalAlignment="Top" />
+                                    <shell:Why Grid.Column="1" VerticalAlignment="Top" Reason="{x:Bind ReleaseReason, Mode=OneWay}">
+                                        <Button Content="Release now" Click="ReleaseNow_Click" IsEnabled="{x:Bind CanReleaseNow, Mode=OneWay}" />
+                                    </shell:Why>
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
@@ -220,8 +251,9 @@
                                         <TextBlock Text="{x:Bind VersionText}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="{x:Bind ActionText}" Click="Rollback_Click"
-                                            IsEnabled="{x:Bind CanRollback}" />
+                                    <shell:Why Grid.Column="1" VerticalAlignment="Center" Reason="{x:Bind RollbackReason}">
+                                        <Button Content="{x:Bind ActionText}" Click="Rollback_Click" IsEnabled="{x:Bind CanRollback}" />
+                                    </shell:Why>
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>

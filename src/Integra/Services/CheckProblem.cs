@@ -94,9 +94,9 @@ public static class CheckProblems
                 $"GitHub's limit for checks from this internet connection is used up{who}" +
                 (worst.RetryAt is { } at && at > now ? $" until {at.ToLocalTime():t}" : "") +
                 ". Integra tries again after that." +
-                (hasToken ? "" : " Saving a GitHub token in Settings > Private repositories raises the limit."),
+                (hasToken ? "" : " Saving a GitHub token in Settings > GitHub access raises the limit."),
             CheckProblemKind.TokenRejected =>
-                "GitHub didn't accept the saved access token. Save a new one in Settings > Private repositories, or remove it.",
+                "GitHub didn't accept the saved access token. Save a new one in Settings > GitHub access, or remove it.",
             CheckProblemKind.ServerError => $"GitHub answered with an error{who}: {worst.Message} Integra tries again later.",
             _ => "Couldn't check: " + string.Join("; ", failures.Select(f => $"{f.Name}: {f.Error.Message}")),
         };
